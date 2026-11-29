@@ -42,7 +42,7 @@ dependencies:
   geolocator: ^13.0.1
   image_picker: ^1.1.2
   flutter_svg: ^2.3.0
-  google_fonts: ^9.0.0
+  google_fonts: ^6.2.1
   timeline_tile: ^2.0.0
   url_launcher: ^6.3.0
   sidebarx: ^0.17.2
