@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_textfield.dart';
+import '../../rides/presentation/home_screen.dart';
 import '../logic/login_ui_cubit.dart';
 import '../logic/login_ui_state.dart';
 import 'choose_role_screen.dart';
@@ -52,6 +55,17 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             );
             context.read<LoginUiCubit>().resetSuccess();
+            Future.delayed(const Duration(milliseconds: 600), () {
+              if (context.mounted) {
+                try {
+                  context.go(AppRoutes.passengerHome);
+                } catch (_) {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  );
+                }
+              }
+            });
           }
         },
         builder: (context, state) {

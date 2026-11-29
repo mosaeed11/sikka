@@ -1,4 +1,1448 @@
-// الشاشة دي: الرئيسية للراكب (زرار Request Ride + رحلاتي).
-// اللي هيشتغل هنا: يعمل UI الهوم من الفيجما بس.
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../logic/passenger_home_cubit.dart';
+import '../logic/passenger_home_state.dart';
 
-// TODO: اعمل HomeScreen هنا
+/// Screen: 01 — Passenger Home (رايح فين؟)
+/// Figma node id: 21:1854
+/// Uses PassengerHomeCubit for reactive BLoC/Cubit state management.
+class HomeScreen extends StatelessWidget {
+  final PassengerHomeCubit? cubit;
+
+  const HomeScreen({super.key, this.cubit});
+
+  @override
+  Widget build(BuildContext context) {
+    if (cubit != null) {
+      return BlocProvider.value(
+        value: cubit!,
+        child: const _HomeScreenView(),
+      );
+    }
+    return BlocProvider(
+      create: (_) => PassengerHomeCubit(),
+      child: const _HomeScreenView(),
+    );
+  }
+}
+
+class _HomeScreenView extends StatefulWidget {
+  const _HomeScreenView();
+
+  @override
+  State<_HomeScreenView> createState() => _HomeScreenViewState();
+}
+
+class _HomeScreenViewState extends State<_HomeScreenView> {
+  final TextEditingController _destinationController = TextEditingController();
+
+  // Cairo Maadi coordinates for OpenStreetMap preview
+  static const LatLng _maadiLocation = LatLng(29.9602, 31.2569);
+
+  @override
+  void dispose() {
+    _destinationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<PassengerHomeCubit, PassengerHomeState>(
+      listenWhen: (previous, current) =>
+          previous.destinationQuery != current.destinationQuery,
+      listener: (context, state) {
+        if (_destinationController.text != state.destinationQuery) {
+          _destinationController.text = state.destinationQuery;
+        }
+      },
+      child: BlocBuilder<PassengerHomeCubit, PassengerHomeState>(
+        builder: (context, state) {
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              backgroundColor: const Color(0xFFF8FAFC),
+              body: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    _buildTopHeader(),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildGreetingSection(),
+                            const SizedBox(height: 16),
+                            _buildTripSearchCard(context, state),
+                            const SizedBox(height: 16),
+                            _buildUpcomingRideCard(state),
+                            const SizedBox(height: 20),
+                            _buildPreviousRidesSection(state),
+                            const SizedBox(height: 16),
+                            _buildValuePropositionCard(),
+                            const SizedBox(height: 16),
+                            _buildActiveRidesMapSection(),
+                            const SizedBox(height: 32),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              bottomNavigationBar: _buildBottomNavigationBar(context, state),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 1. Top Header (Logo + Brand + Profile & Notifications)
+  Widget _buildTopHeader() {
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Right (RTL start): Sikka Logo and Title
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                'assets/images/sikka_logo.png',
+                height: 32,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandIndigo,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'سِكّة',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'سِكّة',
+                    style: TextStyle(
+                      color: Color(0xFF3525CD),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    'Home',
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // Left (RTL end): Role Switcher, Profile & Notification actions
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Switch to Captain Pill
+              InkWell(
+                borderRadius: BorderRadius.circular(9999),
+                onTap: () {
+                  try {
+                    context.go(AppRoutes.captainHome);
+                  } catch (_) {}
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F3FF),
+                    borderRadius: BorderRadius.circular(9999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Text(
+                        'كابتن',
+                        style: TextStyle(
+                          color: Color(0xFF464555),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        color: Color(0xFF464555),
+                        size: 16,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Notification button with badge
+              InkWell(
+                borderRadius: BorderRadius.circular(9999),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('لا توجد إشعارات جديدة حالياً'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF1F3FF),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.notifications_none_rounded,
+                        color: Color(0xFF464555),
+                        size: 20,
+                      ),
+                    ),
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Profile button
+              InkWell(
+                borderRadius: BorderRadius.circular(9999),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('الملف الشخصي للراكب'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF3525CD),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 2. Greeting Section with Live Cairo status pill
+  Widget _buildGreetingSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Expanded(
+              child: Text(
+                'صباح الخير يا أحمد 👋',
+                style: TextStyle(
+                  color: Color(0xFF141B2B),
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.5,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Live Status Pill
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE9EDFF),
+                borderRadius: BorderRadius.circular(9999),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 1,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF22C55E),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'مباشر بالقاهرة',
+                    style: TextStyle(
+                      color: Color(0xFF464555),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'رايح فين النهاردة؟ نفس السِكّة، نوصل سوا وبأوفر تكلفة.',
+          style: TextStyle(
+            color: Color(0xFF6B7280),
+            fontSize: 14,
+            fontWeight: FontWeight.normal,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 3. Trip Search Card (Pickup, Destination, Quick chips, CTA Button)
+  Widget _buildTripSearchCard(BuildContext context, PassengerHomeState state) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Inputs container with vertical connecting line
+          Stack(
+            children: [
+              // Vertical divider line between pickup and destination dots
+              Positioned(
+                top: 28,
+                bottom: 28,
+                right: 18,
+                child: Container(
+                  width: 2,
+                  color: const Color(0xFFC3C0FF),
+                ),
+              ),
+              Column(
+                children: [
+                  // Pickup location row
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F3FF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        // Blue Dot Icon Indicator
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF3525CD),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        // Label & Value
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text(
+                                'موقع الانطلاق',
+                                style: TextStyle(
+                                  color: Color(0xFF6B7280),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'المعادي — محطة المترو',
+                                style: TextStyle(
+                                  color: Color(0xFF141B2B),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // GPS Location Action Button
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.my_location_rounded,
+                            color: Color(0xFF4F46E5),
+                            size: 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  // Destination location row
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F3FF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        // Yellow Location Pin Indicator
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFFE083),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.location_on_rounded,
+                              color: Color(0xFF231B00),
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        // Label & Input
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'رايح فين؟',
+                                style: TextStyle(
+                                  color: Color(0xFF6B7280),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              TextField(
+                                controller: _destinationController,
+                                onChanged: (val) {
+                                  context
+                                      .read<PassengerHomeCubit>()
+                                      .updateDestinationQuery(val);
+                                },
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'اكتب وجهتك (مثلاً: التجمع الخامس، زايد...)',
+                                  hintStyle: TextStyle(
+                                    color: Color(0xFF777587),
+                                    fontSize: 13,
+                                  ),
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                ),
+                                style: const TextStyle(
+                                  color: Color(0xFF141B2B),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF777587),
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Quick Destination Chips
+          SizedBox(
+            height: 32,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              children: [
+                _buildQuickChip(context, '🚗', 'الشيخ زايد',
+                    state.selectedQuickChip == 'الشيخ زايد'),
+                const SizedBox(width: 8),
+                _buildQuickChip(context, '📍', 'مصر الجديدة',
+                    state.selectedQuickChip == 'مصر الجديدة'),
+                const SizedBox(width: 8),
+                _buildQuickChip(
+                    context, '🏠', 'البيت', state.selectedQuickChip == 'البيت'),
+                const SizedBox(width: 8),
+                _buildQuickChip(
+                    context, '🏢', 'العمل', state.selectedQuickChip == 'العمل'),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Primary CTA Button: دور على رحلة
+          Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFF4F46E5),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  context.push(AppRoutes.requestRide);
+                },
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(
+                      Icons.arrow_back_rounded, // Points forward in RTL
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'دور على رحلة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickChip(
+      BuildContext context, String emoji, String title, bool isSelected) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(9999),
+      onTap: () {
+        context.read<PassengerHomeCubit>().selectQuickDestination(title);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFC3C0FF) : const Color(0xFFE1E8FD),
+          borderRadius: BorderRadius.circular(9999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 12)),
+            const SizedBox(width: 6),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Color(0xFF141B2B),
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 4. Upcoming Confirmed Ride Card (رحلتك القادمة)
+  Widget _buildUpcomingRideCard(PassengerHomeState state) {
+    final ride = state.upcomingRide;
+    if (ride == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE1E8FD),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Car Icon Badge
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: Color(0xFF4F46E5),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Title, Status & Destination
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        const Text(
+                          'رحلتك القادمة',
+                          style: TextStyle(
+                            color: Color(0xFF141B2B),
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        // Confirmed Status Pill
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22C55E),
+                            borderRadius: BorderRadius.circular(9999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 10,
+                              ),
+                              SizedBox(width: 2),
+                              Text(
+                                'مؤكدة',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    RichText(
+                      text: const TextSpan(
+                        style: TextStyle(
+                          color: Color(0xFF464555),
+                          fontSize: 14,
+                        ),
+                        children: [
+                          TextSpan(text: 'غداً ٠٨:٣٠ ص إلى '),
+                          TextSpan(
+                            text: 'القرية الذكية',
+                            style: TextStyle(
+                              color: Color(0xFF141B2B),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Action Arrow Button (to ride details)
+              InkWell(
+                borderRadius: BorderRadius.circular(9999),
+                onTap: () {
+                  try {
+                    context.push(AppRoutes.rideDetails);
+                  } catch (_) {}
+                },
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: Color(0xFF3525CD),
+                    size: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Captain & Vehicle Info
+          Row(
+            children: [
+              // Captain Avatar
+              Container(
+                width: 24,
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE2DFFF),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person,
+                  size: 14,
+                  color: Color(0xFF3525CD),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'كابتن إبراهيم م.',
+                style: TextStyle(
+                  color: Color(0xFF141B2B),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Flexible(
+                child: Text(
+                  '• سيارة شارك (نيسان صني)',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 12,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 5. Previous Rides Section (سِكك سابقة)
+  Widget _buildPreviousRidesSection(PassengerHomeState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Section Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: const [
+                Icon(
+                  Icons.history_rounded,
+                  color: Color(0xFF141B2B),
+                  size: 18,
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'سِكك سابقة',
+                  style: TextStyle(
+                    color: Color(0xFF141B2B),
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(4),
+              onTap: () {
+                try {
+                  context.push(AppRoutes.requestRide);
+                } catch (_) {}
+              },
+              child: const Text(
+                'عرض السجل',
+                style: TextStyle(
+                  color: Color(0xFF3525CD),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 10),
+
+        // Route Card 1
+        _buildPreviousRideCard(
+          from: 'المعادي',
+          to: 'التجمع الخامس (الشارع التسعين)',
+          actionTitle: 'حجز تاني',
+          actionBg: const Color(0xFFE2DFFF),
+          actionTextColor: const Color(0xFF3525CD),
+          metaInfo: 'متوفر ٣ رحلات يومية',
+          priceInfo: 'متوسط ٤٥ ج.م',
+          metaIcon: Icons.directions_car_rounded,
+        ),
+
+        const SizedBox(height: 10),
+
+        // Route Card 2
+        _buildPreviousRideCard(
+          from: 'الهرم',
+          to: 'مدينة نصر (مكرم عبيد)',
+          actionTitle: 'تكرار',
+          actionBg: const Color(0xFFE9EDFF),
+          actionTextColor: const Color(0xFF464555),
+          metaInfo: 'آخر رحلة: أول أمس',
+          priceInfo: 'متوسط ٤٠ ج.م',
+          metaIcon: null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreviousRideCard({
+    required String from,
+    required String to,
+    required String actionTitle,
+    required Color actionBg,
+    required Color actionTextColor,
+    required String metaInfo,
+    required String priceInfo,
+    IconData? metaIcon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Route
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        from,
+                        style: const TextStyle(
+                          color: Color(0xFF141B2B),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        Icons.arrow_back_rounded, // RTL directional arrow
+                        size: 14,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        to,
+                        style: const TextStyle(
+                          color: Color(0xFF141B2B),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Action Pill Button
+              InkWell(
+                borderRadius: BorderRadius.circular(9999),
+                onTap: () {
+                  try {
+                    context.push(AppRoutes.requestRide);
+                  } catch (_) {}
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: actionBg,
+                    borderRadius: BorderRadius.circular(9999),
+                  ),
+                  child: Text(
+                    actionTitle,
+                    style: TextStyle(
+                      color: actionTextColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Divider(height: 1, thickness: 0.5, color: Color(0xFFF1F3FF)),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    if (metaIcon != null) ...[
+                      Icon(metaIcon, size: 14, color: const Color(0xFF3525CD)),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        metaInfo,
+                        style: TextStyle(
+                          color: metaIcon != null ? const Color(0xFF3525CD) : const Color(0xFF6B7280),
+                          fontSize: 12,
+                          fontWeight: metaIcon != null ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                priceInfo,
+                style: const TextStyle(
+                  color: Color(0xFF141B2B),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 6. Value Proposition Card ("سِكّة مش تاكسي!")
+  Widget _buildValuePropositionCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Yellow Handshake Icon Container
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFE083),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.people_alt_rounded,
+                color: Color(0xFF231B00),
+                size: 24,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          // Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'سِكّة مش تاكسي!',
+                  style: TextStyle(
+                    color: Color(0xFF141B2B),
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'بنتشارك في مسار الرحلة وتكلفتها الحقيقية عشان نوصل بأمان، راحة، وصحبة لطيفة 🤝',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 7. Active Rides Map Preview with OpenStreetMap (flutter_map)
+  Widget _buildActiveRidesMapSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9EDFF),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              Expanded(
+                child: Text(
+                  'رحلات نشطة في محيط المعادي',
+                  style: TextStyle(
+                    color: Color(0xFF141B2B),
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SizedBox(width: 8),
+              Text(
+                'تحديث فوري',
+                style: TextStyle(
+                  color: Color(0xFF3525CD),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // OpenStreetMap Container
+          Container(
+            height: 120,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 2,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Stack(
+                children: [
+                  // OpenStreetMap FlutterMap
+                  FlutterMap(
+                    options: const MapOptions(
+                      initialCenter: _maadiLocation,
+                      initialZoom: 13.0,
+                      interactionOptions: InteractionOptions(
+                        flags: InteractiveFlag.none,
+                      ),
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.sikka.app',
+                      ),
+                      // Active captain markers
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: const LatLng(29.9620, 31.2590),
+                            width: 28,
+                            height: 28,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF3525CD),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.directions_car_filled_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                          Marker(
+                            point: const LatLng(29.9570, 31.2520),
+                            width: 28,
+                            height: 28,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF4F46E5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.directions_car_filled_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                          Marker(
+                            point: const LatLng(29.9650, 31.2500),
+                            width: 28,
+                            height: 28,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF22C55E),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.directions_car_filled_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  // Map Dark Overlay tint
+                  Container(
+                    color: const Color(0xFF293040).withValues(alpha: 0.15),
+                  ),
+
+                  // Center Floating Live Info Pill
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(9999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF22C55E),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: const Text(
+                              '١٤ كابتن متجهين للتجمع وأكتوبر الآن',
+                              style: TextStyle(
+                                color: Color(0xFF141B2B),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 8. Bottom Navigation Bar (4 items matching Figma design)
+  Widget _buildBottomNavigationBar(BuildContext context, PassengerHomeState state) {
+    return Container(
+      height: 64,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildNavItem(
+            context: context,
+            state: state,
+            index: 0,
+            icon: Icons.home_rounded,
+            label: 'الرئيسية',
+          ),
+          _buildNavItem(
+            context: context,
+            state: state,
+            index: 1,
+            icon: Icons.directions_car_filled_outlined,
+            label: 'رحلاتي',
+          ),
+          _buildNavItem(
+            context: context,
+            state: state,
+            index: 2,
+            icon: Icons.notifications_none_rounded,
+            label: 'الإشعارات',
+            hasBadge: true,
+          ),
+          _buildNavItem(
+            context: context,
+            state: state,
+            index: 3,
+            icon: Icons.person_outline_rounded,
+            label: 'حسابي',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required BuildContext context,
+    required PassengerHomeState state,
+    required int index,
+    required IconData icon,
+    required String label,
+    bool hasBadge = false,
+  }) {
+    final bool isSelected = state.currentNavIndex == index;
+    final Color itemColor = isSelected ? const Color(0xFF4F46E5) : const Color(0xFF464555);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () {
+        context.read<PassengerHomeCubit>().changeNavIndex(index);
+        if (index == 1) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('شاشة رحلاتي'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        } else if (index == 2) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('شاشة الإشعارات'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        } else if (index == 3) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('الملف الشخصي للراكب'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        }
+      },
+      child: SizedBox(
+        width: 60,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  icon,
+                  color: itemColor,
+                  size: 22,
+                ),
+                if (hasBadge)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: itemColor,
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

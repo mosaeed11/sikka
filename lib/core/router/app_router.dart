@@ -10,6 +10,14 @@ import '../../features/auth/presentation/otp_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/vehicle_documents_screen.dart';
+import '../../features/rides/presentation/home_screen.dart';
+import '../../features/rides/presentation/request_ride_screen.dart';
+import '../../features/rides/presentation/matching_results_screen.dart';
+import '../../features/rides/presentation/ride_details_screen.dart';
+import '../../features/rides/presentation/create_ride_screen.dart';
+import '../../features/captain/presentation/captain_home_screen.dart';
+import '../../features/captain/presentation/ride_requests_screen.dart';
+import '../../features/captain/presentation/captain_earnings_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -21,6 +29,14 @@ class AppRoutes {
   static const String captainIntro = '/captain-intro';
   static const String otp = '/otp';
   static const String forgotPassword = '/forgot-password';
+  static const String passengerHome = '/passenger-home';
+  static const String requestRide = '/request-ride';
+  static const String matchingResults = '/matching-results';
+  static const String rideDetails = '/ride-details';
+  static const String captainHome = '/captain-home';
+  static const String createRide = '/create-ride';
+  static const String rideRequests = '/ride-requests';
+  static const String captainEarnings = '/captain-earnings';
 }
 
 class AppRouter {
@@ -71,6 +87,38 @@ class AppRouter {
       GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.passengerHome,
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.requestRide,
+        builder: (context, state) => const RequestRideScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.matchingResults,
+        builder: (context, state) => const MatchingResultsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rideDetails,
+        builder: (context, state) => const RideDetailsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.captainHome,
+        builder: (context, state) => const CaptainHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.createRide,
+        builder: (context, state) => const CreateRideScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rideRequests,
+        builder: (context, state) => const RideRequestsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.captainEarnings,
+        builder: (context, state) => const CaptainEarningsScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
