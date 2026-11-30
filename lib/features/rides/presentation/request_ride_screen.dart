@@ -576,25 +576,21 @@ class _RequestRideViewState extends State<_RequestRideView> {
                   userAgentPackageName: 'com.sikka.app',
                 ),
 
-                // Dynamic Route Polyline
+                // Dynamic Road Route Polyline along real streets
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: [
-                        state.pickupPoint,
-                        state.meetingPoint,
-                        state.dropoffPoint,
-                      ],
+                      points: state.effectiveRoutePoints,
                       strokeWidth: 4.5,
                       color: const Color(0xFF3525CD),
                     ),
                   ],
                 ),
 
-                // Map Markers
+                // Map Markers (Free Pickup and Destination Pins)
                 MarkerLayer(
                   markers: [
-                    // Origin Marker
+                    // Origin Marker (Free Pickup Location)
                     Marker(
                       point: state.pickupPoint,
                       width: 80,
@@ -648,53 +644,7 @@ class _RequestRideViewState extends State<_RequestRideView> {
                       ),
                     ),
 
-                    // Smart Meeting Point Marker
-                    Marker(
-                      point: state.meetingPoint,
-                      width: 140,
-                      height: 32,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.95),
-                          borderRadius: BorderRadius.circular(9999),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 6,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF22C55E),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                '${state.meetingPointAddress} (نقطة الالتقاء)',
-                                style: const TextStyle(
-                                  color: Color(0xFF141B2B),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Destination Marker
+                    // Destination Marker (Free Dropoff Location)
                     Marker(
                       point: state.dropoffPoint,
                       width: 80,

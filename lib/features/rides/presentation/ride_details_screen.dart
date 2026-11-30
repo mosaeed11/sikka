@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/services/road_routing_service.dart';
 import '../logic/ride_details_cubit.dart';
 import '../logic/ride_details_state.dart';
 
@@ -40,7 +41,6 @@ class _RideDetailsView extends StatefulWidget {
 class _RideDetailsViewState extends State<_RideDetailsView> {
   // Coordinates for the route preview between Maadi and New Cairo
   static const LatLng _pickupPoint = LatLng(29.9602, 31.2569);
-  static const LatLng _midRoutePoint = LatLng(29.9950, 31.3600);
   static const LatLng _dropoffPoint = LatLng(30.0240, 31.4720);
 
   @override
@@ -262,11 +262,9 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: const [
-                        _pickupPoint,
-                        _midRoutePoint,
-                        _dropoffPoint,
-                      ],
+                      points: RoadRoutingService.instance
+                          .generateFallbackRoadRoute(_pickupPoint, _dropoffPoint)
+                          .points,
                       strokeWidth: 4.5,
                       color: const Color(0xFF4F46E5),
                     ),

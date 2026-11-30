@@ -268,11 +268,7 @@ class _CreateRideView extends StatelessWidget {
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: [
-                      state.pickupPoint,
-                      state.midPoint,
-                      state.dropoffPoint,
-                    ],
+                    points: state.effectiveRoutePoints,
                     strokeWidth: 4.5,
                     color: const Color(0xFF3525CD),
                   ),

@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/services/road_routing_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/ride_model.dart';
 import '../logic/active_ride_cubit.dart';
@@ -360,7 +361,9 @@ class _ActiveRideView extends StatelessWidget {
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: [pickupPoint, driverPoint, dropoffPoint],
+                    points: RoadRoutingService.instance
+                        .generateFallbackRoadRoute(pickupPoint, dropoffPoint)
+                        .points,
                     strokeWidth: 4.5,
                     color: state.isOffRoute ? const Color(0xFFF59E0B) : AppColors.brandIndigo,
                   ),

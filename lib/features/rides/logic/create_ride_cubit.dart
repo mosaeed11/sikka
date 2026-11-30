@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/services/road_routing_service.dart';
 import '../../../core/utils/egyptian_locations.dart';
 import '../../../core/utils/validators.dart';
 import '../../auth/logic/auth_cubit.dart';
@@ -12,10 +13,27 @@ import 'create_ride_state.dart';
 /// Cubit for Screen 06: Create Ride (اعمل رحلة - نشر مسار جديد)
 class CreateRideCubit extends Cubit<CreateRideState> {
   final RidesRepo _ridesRepo;
+  final RoadRoutingService _routingService;
 
-  CreateRideCubit({RidesRepo? ridesRepo})
+  CreateRideCubit({RidesRepo? ridesRepo, RoadRoutingService? routingService})
       : _ridesRepo = ridesRepo ?? RidesRepo(),
-        super(CreateRideState());
+        _routingService = routingService ?? RoadRoutingService.instance,
+        super(CreateRideState()) {
+    _initInitialRoute();
+  }
+
+  void _initInitialRoute() {
+    final start = LatLng(state.pickupLat, state.pickupLng);
+    final end = LatLng(state.dropoffLat, state.dropoffLng);
+    final fallback = _routingService.generateFallbackRoadRoute(start, end);
+    emit(state.copyWith(routePoints: fallback.points));
+
+    _routingService.getRoadRoute(start, end).then((live) {
+      if (!isClosed) {
+        emit(state.copyWith(routePoints: live.points));
+      }
+    }).catchError((_) {});
+  }
 
   /// Toggle scheduled vs instant timing mode
   void setScheduled(bool isScheduled) {
@@ -38,18 +56,27 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     final pLat = lat ?? loc.lat;
     final pLng = lng ?? loc.lng;
 
-    final km = EgyptianLocations.calculateDistanceKm(
-      LatLng(pLat, pLng),
-      LatLng(state.dropoffLat, state.dropoffLng),
-    );
-    final suggestedFare = EgyptianLocations.calculateSuggestedFare(km);
+    final start = LatLng(pLat, pLng);
+    final end = LatLng(state.dropoffLat, state.dropoffLng);
+    final fallback = _routingService.generateFallbackRoadRoute(start, end);
+    final suggestedFare = EgyptianLocations.calculateSuggestedFare(fallback.distanceKm);
 
     emit(state.copyWith(
       pickupTitle: title,
       pickupLat: pLat,
       pickupLng: pLng,
       seatFare: suggestedFare,
+      routePoints: fallback.points,
     ));
+
+    _routingService.getRoadRoute(start, end).then((live) {
+      if (!isClosed && state.pickupLat == pLat && state.pickupLng == pLng) {
+        emit(state.copyWith(
+          routePoints: live.points,
+          seatFare: EgyptianLocations.calculateSuggestedFare(live.distanceKm),
+        ));
+      }
+    }).catchError((_) {});
   }
 
   /// Update dropoff location
@@ -58,18 +85,27 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     final dLat = lat ?? loc.lat;
     final dLng = lng ?? loc.lng;
 
-    final km = EgyptianLocations.calculateDistanceKm(
-      LatLng(state.pickupLat, state.pickupLng),
-      LatLng(dLat, dLng),
-    );
-    final suggestedFare = EgyptianLocations.calculateSuggestedFare(km);
+    final start = LatLng(state.pickupLat, state.pickupLng);
+    final end = LatLng(dLat, dLng);
+    final fallback = _routingService.generateFallbackRoadRoute(start, end);
+    final suggestedFare = EgyptianLocations.calculateSuggestedFare(fallback.distanceKm);
 
     emit(state.copyWith(
       dropoffTitle: title,
       dropoffLat: dLat,
       dropoffLng: dLng,
       seatFare: suggestedFare,
+      routePoints: fallback.points,
     ));
+
+    _routingService.getRoadRoute(start, end).then((live) {
+      if (!isClosed && state.dropoffLat == dLat && state.dropoffLng == dLng) {
+        emit(state.copyWith(
+          routePoints: live.points,
+          seatFare: EgyptianLocations.calculateSuggestedFare(live.distanceKm),
+        ));
+      }
+    }).catchError((_) {});
   }
 
   /// Set custom fare per seat

@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/services/road_routing_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../logic/matching_results_cubit.dart';
 import '../logic/matching_results_state.dart';
@@ -63,7 +64,6 @@ class _MatchingResultsView extends StatefulWidget {
 class _MatchingResultsViewState extends State<_MatchingResultsView> {
   // Route coordinates for the map snapshot preview
   static const LatLng _pickupPoint = LatLng(29.9602, 31.2569);
-  static const LatLng _midRoutePoint = LatLng(29.9950, 31.3600);
   static const LatLng _destinationPoint = LatLng(30.0240, 31.4720);
 
   @override
@@ -244,11 +244,9 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: [
-                        _pickupPoint,
-                        _midRoutePoint,
-                        _destinationPoint,
-                      ],
+                      points: RoadRoutingService.instance
+                          .generateFallbackRoadRoute(_pickupPoint, _destinationPoint)
+                          .points,
                       strokeWidth: 4.0,
                       color: const Color(0xFF3525CD),
                     ),

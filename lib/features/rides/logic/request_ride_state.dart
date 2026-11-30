@@ -31,6 +31,7 @@ class RequestRideState extends Equatable {
   final String estimatedDistance;
   final int farePerSeat;
   final SikkaFareBreakdown? fareBreakdown;
+  final List<LatLng> routePoints;
   final bool isLoading;
   final String? errorMessage;
 
@@ -53,6 +54,7 @@ class RequestRideState extends Equatable {
     this.estimatedDistance = '٢٤ كم',
     this.farePerSeat = 45,
     this.fareBreakdown,
+    this.routePoints = const [],
     this.isLoading = false,
     this.errorMessage,
   });
@@ -63,6 +65,9 @@ class RequestRideState extends Equatable {
         meetingPointLat != 0 ? meetingPointLat : (pickupLat + dropoffLat) / 2 + 0.003,
         meetingPointLng != 0 ? meetingPointLng : (pickupLng + dropoffLng) / 2 + 0.005,
       );
+
+  List<LatLng> get effectiveRoutePoints =>
+      routePoints.isNotEmpty ? routePoints : [pickupPoint, dropoffPoint];
 
   int get totalEstimatedFare => farePerSeat * passengerCount;
 
@@ -85,6 +90,7 @@ class RequestRideState extends Equatable {
     String? estimatedDistance,
     int? farePerSeat,
     SikkaFareBreakdown? fareBreakdown,
+    List<LatLng>? routePoints,
     bool? isLoading,
     String? errorMessage,
   }) {
@@ -107,6 +113,7 @@ class RequestRideState extends Equatable {
       estimatedDistance: estimatedDistance ?? this.estimatedDistance,
       farePerSeat: farePerSeat ?? this.farePerSeat,
       fareBreakdown: fareBreakdown ?? this.fareBreakdown,
+      routePoints: routePoints ?? this.routePoints,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
     );
@@ -132,6 +139,7 @@ class RequestRideState extends Equatable {
         estimatedDistance,
         farePerSeat,
         fareBreakdown,
+        routePoints,
         isLoading,
         errorMessage,
       ];

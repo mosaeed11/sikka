@@ -19,6 +19,7 @@ class CreateRideState extends Equatable {
   final bool acceptWallet;
   final bool isRidePublished;
   final bool isLoading;
+  final List<LatLng> routePoints;
 
   CreateRideState({
     this.isScheduled = true,
@@ -36,6 +37,7 @@ class CreateRideState extends Equatable {
     this.acceptWallet = true,
     this.isRidePublished = false,
     this.isLoading = false,
+    this.routePoints = const [],
   }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
 
   LatLng get pickupPoint => LatLng(pickupLat, pickupLng);
@@ -44,6 +46,9 @@ class CreateRideState extends Equatable {
         (pickupLat + dropoffLat) / 2,
         (pickupLng + dropoffLng) / 2,
       );
+
+  List<LatLng> get effectiveRoutePoints =>
+      routePoints.isNotEmpty ? routePoints : [pickupPoint, midPoint, dropoffPoint];
 
   int get totalExpectedFare => availableSeats * seatFare;
   int get platformFee => (totalExpectedFare * 0.10).round();
@@ -65,6 +70,7 @@ class CreateRideState extends Equatable {
     bool? acceptWallet,
     bool? isRidePublished,
     bool? isLoading,
+    List<LatLng>? routePoints,
   }) {
     return CreateRideState(
       isScheduled: isScheduled ?? this.isScheduled,
@@ -82,6 +88,7 @@ class CreateRideState extends Equatable {
       acceptWallet: acceptWallet ?? this.acceptWallet,
       isRidePublished: isRidePublished ?? this.isRidePublished,
       isLoading: isLoading ?? this.isLoading,
+      routePoints: routePoints ?? this.routePoints,
     );
   }
 
@@ -102,5 +109,6 @@ class CreateRideState extends Equatable {
         acceptWallet,
         isRidePublished,
         isLoading,
+        routePoints,
       ];
 }
