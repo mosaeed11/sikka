@@ -34,6 +34,7 @@ class MatchingResultsScreen extends StatelessWidget {
         child: _MatchingResultsView(
           pickup: initialPickup,
           dropoff: initialDropoff,
+          seats: seats,
         ),
       );
     }
@@ -46,6 +47,7 @@ class MatchingResultsScreen extends StatelessWidget {
       child: _MatchingResultsView(
         pickup: initialPickup,
         dropoff: initialDropoff,
+        seats: seats,
       ),
     );
   }
@@ -54,8 +56,9 @@ class MatchingResultsScreen extends StatelessWidget {
 class _MatchingResultsView extends StatefulWidget {
   final String? pickup;
   final String? dropoff;
+  final int seats;
 
-  const _MatchingResultsView({this.pickup, this.dropoff});
+  const _MatchingResultsView({this.pickup, this.dropoff, this.seats = 1});
 
   @override
   State<_MatchingResultsView> createState() => _MatchingResultsViewState();
@@ -90,11 +93,16 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                           const SizedBox(height: 12),
                           _buildMatchingStatusBanner(),
                           const SizedBox(height: 16),
-                          _buildBestMatchCard(),
-                          const SizedBox(height: 16),
-                          _buildSecondMatchCard(),
-                          const SizedBox(height: 16),
-                          _buildThirdMatchCard(),
+                          if (state.isLoading) ...[
+                            _buildSearchingState(),
+                          ] else if (state.rides.isEmpty) ...[
+                            _buildEmptyMatchesState(),
+                          ] else ...[
+                            for (int i = 0; i < state.rides.length; i++) ...[
+                              _buildDynamicRideCard(state.rides[i], isHighlighted: i == 0),
+                              if (i < state.rides.length - 1) const SizedBox(height: 16),
+                            ],
+                          ],
                           const SizedBox(height: 20),
                           _buildTrustReassuranceBanner(),
                           const SizedBox(height: 12),
@@ -487,8 +495,143 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
     );
   }
 
-  /// 4. Card 1: Best Match (Highlighted - كابتن أحمد م.)
-  Widget _buildBestMatchCard() {
+  String _formatArabicDigits(String input) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return input.split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join('');
+  }
+
+  Widget _buildSearchingState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: Column(
+        children: const [
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: CircularProgressIndicator(
+              strokeWidth: 3.5,
+              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF3525CD)),
+            ),
+          ),
+          SizedBox(height: 16),
+          Text(
+            'جاري البحث عن كباتن في سِكّتك...',
+            style: TextStyle(
+              color: Color(0xFF141B2B),
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'بنطابق خط سيرك الفعلي مع الكباتن المسافرين في نفس الاتجاه لحساب أوفر سعر',
+            style: TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 12,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyMatchesState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: Column(
+        children: const [
+          Icon(
+            Icons.location_off_rounded,
+            size: 40,
+            color: Color(0xFF94A3B8),
+          ),
+          SizedBox(height: 12),
+          Text(
+            'مفيش كباتن متطابقين مباشرة في اللحظة دي',
+            style: TextStyle(
+              color: Color(0xFF141B2B),
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'تقدر تنشر طلبك أو تعدل وقت التحرك لظهور كباتن أكتر',
+            style: TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 12,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDynamicRideCard(MatchedRideItem ride, {required bool isHighlighted}) {
+    final totalFare = ride.fare * widget.seats;
+    final formattedPrice = _formatArabicDigits(totalFare.toString());
+    final priceSub = widget.seats > 1
+        ? '${_formatArabicDigits(ride.fare.toString())} ج.م × ${_formatArabicDigits(widget.seats.toString())} مقاعد'
+        : ride.fareSubtitle;
+
+    if (isHighlighted) {
+      return _buildHighlightedRideCard(ride, totalFare, formattedPrice, priceSub);
+    }
+
+    return _buildStandardRideCard(
+      rideId: ride.id,
+      captainName: ride.captainName,
+      carInfo: '${ride.carModel} • ${ride.carPlate}',
+      rating: ride.rating,
+      ridesCount: ride.tripsCount,
+      price: formattedPrice,
+      priceSubtitle: priceSub,
+      seatsRemaining: ride.remainingSeatsText,
+      seatsBadgeColor: ride.remainingSeats <= 1
+          ? const Color(0xFFFFDAD6)
+          : const Color(0xFFE9EDFF),
+      seatsTextColor: ride.remainingSeats <= 1
+          ? const Color(0xFF93000A)
+          : const Color(0xFF464555),
+      departureTime: ride.departureTime,
+      pickupLocation: ride.pickupLocation,
+      etaText: ride.etaText,
+      actionText: ride.actionText,
+    );
+  }
+
+  /// 4. Highlighted Ride Card (Dynamic)
+  Widget _buildHighlightedRideCard(
+    MatchedRideItem ride,
+    int totalFare,
+    String formattedPrice,
+    String priceSub,
+  ) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -509,14 +652,13 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Badges Strip (الأقرب لسكتك + Rating)
+          // Top Badges Strip
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             runSpacing: 6,
             children: [
-              // Best Match Highlight Badge
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -525,16 +667,16 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(
+                  children: [
+                    const Icon(
                       Icons.auto_awesome_rounded,
                       color: Color(0xFF3323CC),
                       size: 13,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
-                      'الأقرب لسكتك وميعادك',
-                      style: TextStyle(
+                      ride.badgeText,
+                      style: const TextStyle(
                         color: Color(0xFF3323CC),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -553,21 +695,21 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.star_rounded, color: Color(0xFFFACC15), size: 14),
-                    SizedBox(width: 2),
+                  children: [
+                    const Icon(Icons.star_rounded, color: Color(0xFFFACC15), size: 14),
+                    const SizedBox(width: 2),
                     Text(
-                      '4.9',
-                      style: TextStyle(
+                      ride.rating,
+                      style: const TextStyle(
                         color: Color(0xFF141B2B),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
-                      '(120+ رحلة)',
-                      style: TextStyle(
+                      ride.tripsCount,
+                      style: const TextStyle(
                         color: Color(0xFF6B7280),
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -586,7 +728,6 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Right: Captain Avatar + Details
               Expanded(
                 child: Row(
                   children: [
@@ -632,10 +773,10 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                         children: [
                           Row(
                             children: [
-                              const Flexible(
+                              Flexible(
                                 child: Text(
-                                  'أحمد م.',
-                                  style: TextStyle(
+                                  ride.captainName,
+                                  style: const TextStyle(
                                     color: Color(0xFF141B2B),
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -662,9 +803,9 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                             ],
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            'نيسان صني ٢٠٢٢ (فضي) • أ ب ج ١٢٣٤',
-                            style: TextStyle(
+                          Text(
+                            '${ride.carModel} • ${ride.carPlate}',
+                            style: const TextStyle(
                               color: Color(0xFF6B7280),
                               fontSize: 11,
                             ),
@@ -679,7 +820,7 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
 
               const SizedBox(width: 12),
 
-              // Left: Price Callout
+              // Price Column
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -687,16 +828,16 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
-                    children: const [
+                    children: [
                       Text(
-                        '٥٠ ',
-                        style: TextStyle(
+                        '$formattedPrice ',
+                        style: const TextStyle(
                           color: Color(0xFF3525CD),
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(
+                      const Text(
                         'ج.م',
                         style: TextStyle(
                           color: Color(0xFF3525CD),
@@ -706,14 +847,33 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                       ),
                     ],
                   ),
-                  const Text(
-                    'توفير ٦٠٪',
-                    style: TextStyle(
-                      color: Color(0xFF22C55E),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                  if (ride.savingsBadgeText.isNotEmpty)
+                    Text(
+                      ride.savingsBadgeText,
+                      style: const TextStyle(
+                        color: Color(0xFF22C55E),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  else if (widget.seats == 1 && priceSub.isNotEmpty)
+                    Text(
+                      priceSub,
+                      style: const TextStyle(
+                        color: Color(0xFF22C55E),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
+                  if (widget.seats > 1)
+                    Text(
+                      priceSub,
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -730,7 +890,6 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
             ),
             child: Row(
               children: [
-                // Dots & spine line
                 Column(
                   children: [
                     Container(
@@ -762,11 +921,11 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
+                        children: [
                           Flexible(
                             child: Text(
-                              'المعادي (محطة المترو)',
-                              style: TextStyle(
+                              ride.pickupLocation,
+                              style: const TextStyle(
                                 color: Color(0xFF141B2B),
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -775,8 +934,8 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                             ),
                           ),
                           Text(
-                            '٠٨:٣٠ ص',
-                            style: TextStyle(
+                            ride.departureTime,
+                            style: const TextStyle(
                               color: Color(0xFF3525CD),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -787,11 +946,13 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
+                        children: [
                           Flexible(
                             child: Text(
-                              'التجمع الخامس (شارع التسعين)',
-                              style: TextStyle(
+                              widget.dropoff != null
+                                  ? widget.dropoff!.split('—').first.trim()
+                                  : 'التجمع الخامس (شارع التسعين)',
+                              style: const TextStyle(
                                 color: Color(0xFF464555),
                                 fontSize: 12,
                               ),
@@ -799,8 +960,8 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                             ),
                           ),
                           Text(
-                            'خلال ١٠ دقايق',
-                            style: TextStyle(
+                            ride.etaText,
+                            style: const TextStyle(
                               color: Color(0xFF6B7280),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -824,7 +985,6 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              // Urgency / Remaining seats
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -833,12 +993,12 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.event_seat_rounded, size: 13, color: Color(0xFFF59E0B)),
-                    SizedBox(width: 4),
+                  children: [
+                    const Icon(Icons.event_seat_rounded, size: 13, color: Color(0xFFF59E0B)),
+                    const SizedBox(width: 4),
                     Text(
-                      'باقي كرسيين بس 💺💺',
-                      style: TextStyle(
+                      ride.remainingSeatsText,
+                      style: const TextStyle(
                         color: Color(0xFF141B2B),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -848,7 +1008,6 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 ),
               ),
 
-              // Feature details
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: const [
@@ -888,19 +1047,27 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  context.read<MatchingResultsCubit>().selectRide('ride_1');
+                  context.read<MatchingResultsCubit>().selectRide(ride.id);
                   try {
-                    context.push(AppRoutes.rideDetails);
+                    context.push(
+                      AppRoutes.rideDetails,
+                      extra: {
+                        'rideId': ride.id,
+                        'captain': ride.captainName,
+                        'fare': totalFare,
+                        'seats': widget.seats,
+                      },
+                    );
                   } catch (_) {}
                 },
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
-                    SizedBox(width: 8),
+                  children: [
+                    const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
                     Text(
-                      'انضم للرحلة مع أحمد',
-                      style: TextStyle(
+                      ride.actionText,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -913,46 +1080,6 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
           ),
         ],
       ),
-    );
-  }
-
-  /// 5. Card 2: Match 2 (محمود ك.)
-  Widget _buildSecondMatchCard() {
-    return _buildStandardRideCard(
-      rideId: 'ride_2',
-      captainName: 'محمود ك.',
-      carInfo: 'كيا سيراتو ٢٠٢٠ (أسود) • س ص ع ٤٥٦',
-      rating: '4.85',
-      ridesCount: '٨٤ رحلة',
-      price: '٥٥',
-      priceSubtitle: 'سعر ثابت',
-      seatsRemaining: 'باقي كرسي واحد 💺',
-      seatsBadgeColor: const Color(0xFFFFDAD6),
-      seatsTextColor: const Color(0xFF93000A),
-      departureTime: '٠٨:٤٠ ص',
-      pickupLocation: 'جراند مول المعادي',
-      etaText: 'خلال ٢٠ دقيقة',
-      actionText: 'انضم للرحلة مع محمود',
-    );
-  }
-
-  /// 6. Card 3: Match 3 (عمر س.)
-  Widget _buildThirdMatchCard() {
-    return _buildStandardRideCard(
-      rideId: 'ride_3',
-      captainName: 'عمر س.',
-      carInfo: 'رينو ميجان ٢٠٢١ (أبيض) • د هـ و ٧٨٩',
-      rating: '4.7',
-      ridesCount: '٥٢ رحلة',
-      price: '٤٥',
-      priceSubtitle: 'أوفر سعر',
-      seatsRemaining: 'باقي ٣ كراسي 💺',
-      seatsBadgeColor: const Color(0xFFE9EDFF),
-      seatsTextColor: const Color(0xFF464555),
-      departureTime: '٠٨:٥٠ ص',
-      pickupLocation: 'ميدان فيكتوريا',
-      etaText: 'خلال ٣٠ دقيقة',
-      actionText: 'انضم للرحلة مع عمر',
     );
   }
 

@@ -278,36 +278,80 @@ class _CreateRideView extends StatelessWidget {
                 markers: [
                   Marker(
                     point: state.pickupPoint,
-                    width: 30,
-                    height: 30,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF3525CD),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.trip_origin_rounded,
-                        color: Colors.white,
-                        size: 14,
-                      ),
+                    width: 32,
+                    height: 38,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF3525CD),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.trip_origin_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                        ClipPath(
+                          clipper: const _PinNeedleClipper(),
+                          child: Container(
+                            width: 8,
+                            height: 6,
+                            color: const Color(0xFF3525CD),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Marker(
                     point: state.dropoffPoint,
-                    width: 30,
-                    height: 30,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF293040),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.location_on_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
+                    width: 32,
+                    height: 38,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDC2626),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.location_on_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                        ClipPath(
+                          clipper: const _PinNeedleClipper(),
+                          child: Container(
+                            width: 8,
+                            height: 6,
+                            color: const Color(0xFFDC2626),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -2091,4 +2135,21 @@ class _CreateRideView extends StatelessWidget {
       },
     );
   }
+}
+
+class _PinNeedleClipper extends CustomClipper<Path> {
+  const _PinNeedleClipper();
+
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    path.moveTo(0, 0);
+    path.lineTo(size.width, 0);
+    path.lineTo(size.width / 2, size.height);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

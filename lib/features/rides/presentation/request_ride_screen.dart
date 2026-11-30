@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/egyptian_locations.dart';
@@ -587,37 +587,18 @@ class _RequestRideViewState extends State<_RequestRideView> {
                   ],
                 ),
 
-                // Map Markers (Free Pickup and Destination Pins)
+                // Map Markers (Free Pickup and Destination Pins with needle precision)
                 MarkerLayer(
                   markers: [
                     // Origin Marker (Free Pickup Location)
                     Marker(
                       point: state.pickupPoint,
-                      width: 80,
-                      height: 64,
+                      width: 90,
+                      height: 62,
+                      alignment: Alignment.topCenter,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF3525CD),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.person_pin_circle_rounded,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -625,8 +606,8 @@ class _RequestRideViewState extends State<_RequestRideView> {
                               borderRadius: BorderRadius.circular(9999),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
-                                  blurRadius: 2,
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 3,
                                 ),
                               ],
                             ),
@@ -638,6 +619,36 @@ class _RequestRideViewState extends State<_RequestRideView> {
                                 fontWeight: FontWeight.bold,
                               ),
                               overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF3525CD),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.person_pin_circle_rounded,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                          ),
+                          ClipPath(
+                            clipper: const _PinNeedleClipper(),
+                            child: Container(
+                              width: 8,
+                              height: 6,
+                              color: const Color(0xFF3525CD),
                             ),
                           ),
                         ],
@@ -647,31 +658,12 @@ class _RequestRideViewState extends State<_RequestRideView> {
                     // Destination Marker (Free Dropoff Location)
                     Marker(
                       point: state.dropoffPoint,
-                      width: 80,
-                      height: 64,
+                      width: 90,
+                      height: 62,
+                      alignment: Alignment.topCenter,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF293040),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.flag_rounded,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -679,8 +671,8 @@ class _RequestRideViewState extends State<_RequestRideView> {
                               borderRadius: BorderRadius.circular(9999),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
-                                  blurRadius: 2,
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 3,
                                 ),
                               ],
                             ),
@@ -692,6 +684,36 @@ class _RequestRideViewState extends State<_RequestRideView> {
                                 fontWeight: FontWeight.bold,
                               ),
                               overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2626),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.flag_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                          ),
+                          ClipPath(
+                            clipper: const _PinNeedleClipper(),
+                            child: Container(
+                              width: 8,
+                              height: 6,
+                              color: const Color(0xFFDC2626),
                             ),
                           ),
                         ],
@@ -907,7 +929,6 @@ class _RequestRideViewState extends State<_RequestRideView> {
         ),
       ),
     );
-  }
   }
 
   /// 4. Timing Segmented Picker Card (دلوقتي vs لاحقًا)
@@ -1369,17 +1390,19 @@ class _RequestRideViewState extends State<_RequestRideView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${_formatArabicDigits(state.farePerSeat.toString())} ج.م',
+                      '${_formatArabicDigits(state.totalEstimatedFare.toString())} ج.م',
                       style: const TextStyle(
                         color: Color(0xFF3525CD),
-                        fontSize: 16,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        '/ مقعد ${state.isSummerSeason ? "(صيف ☀️)" : "(شتاء ❄️)"}',
+                        state.passengerCount == 1
+                            ? '/ مقعد واحد ${state.isSummerSeason ? "(صيف ☀️)" : "(شتاء ❄️)"}'
+                            : '(${_formatArabicDigits(state.farePerSeat.toString())} ج.م × ${_formatArabicDigits(state.passengerCount.toString())} مقاعد)',
                         style: const TextStyle(
                           color: Color(0xFF6B7280),
                           fontSize: 11,
@@ -1690,10 +1713,16 @@ class _RequestRideViewState extends State<_RequestRideView> {
                     _buildBreakdownRow('إجمالي تكلفة السيارة / كم', '${breakdown.totalCarCostPerKm} ج/كم'),
                     _buildBreakdownRow('حافز / ربح الكابتن (+20%)', '+${breakdown.driverIncentiveTrip} ج.م'),
                     _buildBreakdownRow('الموسم والتكييف', state.isSummerSeason ? '☀️ صيف (+10% وقود تكييف)' : '❄️ شتاء (بدون تكييف)'),
-                    _buildBreakdownRow('التقسيم على الركاب', '${state.passengerCount} ركاب (${breakdown.costPerPassengerBeforeCommission} ج/راكب)'),
+                    _buildBreakdownRow('التقسيم على سعة السيارة', '3 ركاب في السيارة (${breakdown.costPerPassengerBeforeCommission} ج/كرسي)'),
                     _buildBreakdownRow('عمولة المنصة التطويرية (10%)', '${breakdown.platformCommission} ج.م'),
                     const Divider(height: 16),
-                    _buildBreakdownRow('الأجرة العادلة المقترحة للمقعد', '${breakdown.finalPassengerFare.round()} جنيه', isBold: true, highlight: true),
+                    _buildBreakdownRow('سعر المقعد الواحد', '${state.farePerSeat} جنيه', isBold: true),
+                    if (state.passengerCount > 1) ...[
+                      _buildBreakdownRow('عدد المقاعد المحجوزة', '${state.passengerCount} مقاعد'),
+                      _buildBreakdownRow('إجمالي الحساب المطلوب', '${state.totalEstimatedFare} جنيه (${state.farePerSeat} × ${state.passengerCount})', isBold: true, highlight: true),
+                    ] else ...[
+                      _buildBreakdownRow('إجمالي الحساب المطلوب', '${state.totalEstimatedFare} جنيه (مقعد واحد)', isBold: true, highlight: true),
+                    ],
                   ],
                 ),
               ),
@@ -1738,3 +1767,21 @@ class _RequestRideViewState extends State<_RequestRideView> {
       ),
     );
   }
+}
+
+class _PinNeedleClipper extends CustomClipper<Path> {
+  const _PinNeedleClipper();
+
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    path.moveTo(0, 0);
+    path.lineTo(size.width, 0);
+    path.lineTo(size.width / 2, size.height);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
