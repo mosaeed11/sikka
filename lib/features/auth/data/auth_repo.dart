@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
 import 'user_model.dart';
 
 /// Repository handling all Supabase Authentication and Profile operations
@@ -69,12 +70,15 @@ class AuthRepo {
     required String password,
   }) async {
     if (!isConnected) {
-      debugPrint('ℹ️ AuthRepo: Running in offline/mock mode for signIn');
+      debugPrint('ℹ️ AuthRepo: Running in offline mode for signIn');
+      final saved = AppPreferences.getUser();
       return UserModel(
-        id: 'mock_user_1',
-        fullName: 'أحمد محمد',
+        id: saved?.id ?? 'user_${DateTime.now().millisecondsSinceEpoch}',
+        fullName: saved?.fullName ?? 'مستخدم سِكّة',
         phone: phone,
-        role: 'passenger',
+        role: saved?.role ?? 'passenger',
+        isCaptainVerified: saved?.isCaptainVerified ?? false,
+        captainStatus: saved?.captainStatus ?? 'pending',
       );
     }
 
@@ -102,11 +106,14 @@ class AuthRepo {
     required String token,
   }) async {
     if (!isConnected) {
+      final saved = AppPreferences.getUser();
       return UserModel(
-        id: 'mock_user_verified',
-        fullName: 'أحمد محمد',
+        id: saved?.id ?? 'user_${DateTime.now().millisecondsSinceEpoch}',
+        fullName: saved?.fullName ?? 'مستخدم سِكّة',
         phone: phone,
-        role: 'passenger',
+        role: saved?.role ?? 'passenger',
+        isCaptainVerified: saved?.isCaptainVerified ?? false,
+        captainStatus: saved?.captainStatus ?? 'pending',
       );
     }
 
@@ -132,13 +139,15 @@ class AuthRepo {
   /// Fetch user profile by ID
   Future<UserModel> getMyProfile(String userId) async {
     if (!isConnected) {
-      return const UserModel(
-        id: 'mock_user_profile',
-        fullName: 'أحمد محمد',
-        phone: '01012345678',
-        role: 'passenger',
-        rating: 4.9,
-      );
+      final saved = AppPreferences.getUser();
+      return saved ??
+          UserModel(
+            id: userId,
+            fullName: 'مستخدم سِكّة',
+            phone: '01012345678',
+            role: 'passenger',
+            rating: 5.0,
+          );
     }
 
     try {

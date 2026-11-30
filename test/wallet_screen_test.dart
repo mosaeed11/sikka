@@ -6,11 +6,11 @@ import 'package:sikka/features/wallet/presentation/wallet_screen.dart';
 
 void main() {
   group('WalletCubit Unit Tests', () {
-    test('initial state has balance, transactions, and cash method', () {
+    test('initial state has clean balance, transactions, and cash method', () {
       final cubit = WalletCubit();
-      expect(cubit.state.balance, 240.0);
+      expect(cubit.state.balance, 0.0);
       expect(cubit.state.selectedPaymentMethod, PaymentMethodType.cash);
-      expect(cubit.state.transactions.isNotEmpty, true);
+      expect(cubit.state.transactions, isEmpty);
       cubit.close();
     });
 

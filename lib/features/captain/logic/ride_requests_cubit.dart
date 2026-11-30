@@ -11,9 +11,10 @@ class RideRequestsCubit extends Cubit<RideRequestsState> {
 
   RideRequestsCubit({
     RequestsRepo? requestsRepo,
+    RideRequestsState? initialState,
     bool autoStartTimer = true,
   })  : _requestsRepo = requestsRepo ?? RequestsRepo(),
-        super(const RideRequestsState()) {
+        super(initialState ?? const RideRequestsState()) {
     if (autoStartTimer) {
       startCountdown();
     }

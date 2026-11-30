@@ -19,7 +19,7 @@ class WalletState extends Equatable {
   final String? message;
 
   const WalletState({
-    this.balance = 240.0,
+    this.balance = 0.0,
     this.outstandingDue = 0.0,
     this.creditLimit = 500.0,
     this.isSuspended = false,

@@ -50,40 +50,15 @@ class FinanceUiState extends Equatable {
 
   const FinanceUiState({
     this.timeFilter = FinanceTimeFilter.thisWeek,
-    this.netEarnings = 1850.0,
-    this.grossEarnings = 2055.0,
-    this.outstandingCommission = 140.0,
+    this.netEarnings = 0.0,
+    this.grossEarnings = 0.0,
+    this.outstandingCommission = 0.0,
     this.maxAllowedDebtThreshold = 250.0,
-    this.completedRides = 18,
-    this.sharedKm = 340,
+    this.completedRides = 0,
+    this.sharedKm = 0,
     this.commissionRate = 0.10, // 10%
     this.captainRetentionRate = 0.90, // 90%
-    this.recentTrips = const [
-      FinanceTripLedgerItem(
-        id: 'SK-TX-101',
-        routeTitle: 'المعادي ➔ التجمع الخامس',
-        dateText: 'اليوم، ٨:٣٠ ص',
-        grossFare: 150.0,
-        commissionDeducted: 15.0,
-        isSettled: false,
-      ),
-      FinanceTripLedgerItem(
-        id: 'SK-TX-102',
-        routeTitle: 'الشيخ زايد ➔ القرية الذكية',
-        dateText: 'أمس، ٧:٤٥ ص',
-        grossFare: 90.0,
-        commissionDeducted: 9.0,
-        isSettled: false,
-      ),
-      FinanceTripLedgerItem(
-        id: 'SK-TX-103',
-        routeTitle: 'مدينة نصر ➔ المعادي',
-        dateText: 'الثلاثاء، ٥:١٥ م',
-        grossFare: 80.0,
-        commissionDeducted: 8.0,
-        isSettled: true,
-      ),
-    ],
+    this.recentTrips = const [],
     this.isSettling = false,
     this.isSettledSuccessfully = false,
   });

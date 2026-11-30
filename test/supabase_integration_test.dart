@@ -160,6 +160,20 @@ void main() {
 
     test('RidesRepo works gracefully in offline mode', () async {
       final repo = RidesRepo();
+      final ride = RideModel(
+        id: 'test_offline_ride_1',
+        captainId: 'c1',
+        captainName: 'كابتن تجريبي',
+        pickupTitle: 'المعادي',
+        pickupLat: 29.96,
+        pickupLng: 31.25,
+        dropoffTitle: 'التجمع',
+        dropoffLat: 30.02,
+        dropoffLng: 31.47,
+        departureTime: DateTime.now().add(const Duration(hours: 2)),
+        seatPrice: 45.0,
+      );
+      await repo.createRide(ride);
       final results = await repo.searchRides();
       expect(results, isNotEmpty);
       expect(results.first.seatPrice, greaterThan(0));
@@ -189,7 +203,7 @@ void main() {
 
       final walletRepo = WalletRepo();
       final balance = await walletRepo.getCaptainBalance('capt_1');
-      expect(balance['outstanding_due'], 85.0);
+      expect(balance['outstanding_due'], 0.0);
       expect(balance['credit_limit'], 500.0);
 
       final settled = await walletRepo.settleOutstandingDues(

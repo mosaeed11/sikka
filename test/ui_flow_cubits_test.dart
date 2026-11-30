@@ -63,13 +63,15 @@ void main() {
     });
 
     test('switching time filters updates earnings metrics', () {
-      cubit.setTimeFilter(FinanceTimeFilter.today);
-      expect(cubit.state.timeFilter, FinanceTimeFilter.today);
-      expect(cubit.state.netEarnings, 320.0);
+      final testCubit = FinanceUiCubit(const FinanceUiState(netEarnings: 1000.0, grossEarnings: 1111.0));
+      testCubit.setTimeFilter(FinanceTimeFilter.today);
+      expect(testCubit.state.timeFilter, FinanceTimeFilter.today);
+      expect(testCubit.state.netEarnings, 200.0);
 
-      cubit.setTimeFilter(FinanceTimeFilter.thisMonth);
-      expect(cubit.state.timeFilter, FinanceTimeFilter.thisMonth);
-      expect(cubit.state.netEarnings, 6840.0);
+      testCubit.setTimeFilter(FinanceTimeFilter.thisMonth);
+      expect(testCubit.state.timeFilter, FinanceTimeFilter.thisMonth);
+      expect(testCubit.state.netEarnings, 3700.0);
+      testCubit.close();
     });
 
     test('suspension trigger when debt exceeds threshold', () {

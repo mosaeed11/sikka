@@ -3,7 +3,69 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sikka/features/rides/logic/matching_results_cubit.dart';
+import 'package:sikka/features/rides/logic/matching_results_state.dart';
 import 'package:sikka/features/rides/presentation/matching_results_screen.dart';
+
+final List<MatchedRideItem> _testScreenRides = [
+  const MatchedRideItem(
+    id: 'ride_1',
+    captainName: 'أحمد م.',
+    rating: '4.9',
+    tripsCount: '(120+ رحلة)',
+    fare: 45,
+    fareSubtitle: 'أفضل تطابق',
+    departureTime: '٠٨:١٥ ص',
+    etaText: 'يصل ٠٨:٥٠ ص',
+    carModel: 'هيونداي إلنترا 2022',
+    carPlate: 'أ ب ج ٥٤٣٢',
+    pickupLocation: 'شارع ٩',
+    remainingSeats: 2,
+    remainingSeatsText: 'باقي كرسيين بس 💺💺',
+    badgeText: 'الأقرب لسكتك وميعادك',
+    savingsBadgeText: 'توفير ٦٠٪',
+    actionText: 'انضم للرحلة مع أحمد',
+    isFeatured: true,
+  ),
+  const MatchedRideItem(
+    id: 'ride_2',
+    captainName: 'محمود ك.',
+    rating: '4.8',
+    tripsCount: '(95 رحلة)',
+    fare: 40,
+    fareSubtitle: 'أوفر خيار',
+    departureTime: '٠٨:٣٠ ص',
+    etaText: 'يصل ٠٩:٠٥ ص',
+    carModel: 'نيسان صني 2021',
+    carPlate: 'س ص ع ٩٨٧٦',
+    pickupLocation: 'ميدان فيكتوريا',
+    remainingSeats: 1,
+    remainingSeatsText: 'باقي كرسي واحد 💺',
+    badgeText: 'أوفر تكلفة',
+    savingsBadgeText: 'توفير ٦٥٪',
+    actionText: 'انضم للرحلة مع محمود',
+    isFeatured: false,
+  ),
+  const MatchedRideItem(
+    id: 'ride_3',
+    captainName: 'عمر س.',
+    rating: '5.0',
+    tripsCount: '(210 رحلة)',
+    fare: 50,
+    fareSubtitle: 'كابتن بلاتيني',
+    departureTime: '٠٨:٤٥ ص',
+    etaText: 'يصل ٠٩:٢٠ ص',
+    carModel: 'تويوتا كورولا 2023',
+    carPlate: 'د ف ق ١٣٥٧',
+    pickupLocation: 'مترو ثكنات المعادي',
+    remainingSeats: 3,
+    remainingSeatsText: 'باقي ٣ كراسي 💺',
+    badgeText: 'كابتن مميز',
+    savingsBadgeText: 'توفير ٥٥٪',
+    actionText: 'انضم للرحلة مع عمر',
+    isFeatured: false,
+  ),
+];
 
 final Uint8List _transparentPng = Uint8List.fromList(<int>[
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49,
@@ -118,8 +180,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MatchingResultsScreen(),
+      MaterialApp(
+        home: MatchingResultsScreen(
+          cubit: MatchingResultsCubit(initialRides: _testScreenRides),
+        ),
       ),
     );
     await tester.pumpAndSettle();

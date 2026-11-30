@@ -149,7 +149,7 @@ void main() {
     expect(find.text('مسموح به'), findsOneWidget);
 
     // 5. Verified Captain Card
-    expect(find.text('أحمد محمود'), findsOneWidget);
+    expect(find.text('كابتن سِكّة'), findsOneWidget);
     expect(find.text('4.9'), findsOneWidget);
     expect(find.text('(١٤٢ رحلة مكتملة)'), findsOneWidget);
     expect(find.text('🚭 رحلة غير مدخنين'), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تم إرسال طلب الحجز بنجاح!'), findsOneWidget);
-    expect(find.text('تم إرسال طلبك للكابتن أحمد محمود، وهيتم إشعارك فور تأكيد المقعد.'), findsOneWidget);
+    expect(find.text('تم إرسال طلبك للكابتن كابتن سِكّة، وهيتم إشعارك فور تأكيد المقعد.'), findsOneWidget);
     expect(find.text('متابعة حالة الطلب والرد الفوري'), findsOneWidget);
 
     // Dismiss dialog

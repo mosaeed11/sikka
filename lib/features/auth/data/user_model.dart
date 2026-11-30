@@ -11,6 +11,8 @@ class UserModel extends Equatable {
   final double rating;
   final int totalRides;
   final String status; // 'active' | 'suspended' | 'inactive'
+  final bool isCaptainVerified; // True only if captain verification is approved
+  final String captainStatus; // 'pending' | 'approved' | 'rejected' | 'none'
   final DateTime? createdAt;
 
   const UserModel({
@@ -23,6 +25,8 @@ class UserModel extends Equatable {
     this.rating = 5.0,
     this.totalRides = 0,
     this.status = 'active',
+    this.isCaptainVerified = false,
+    this.captainStatus = 'pending',
     this.createdAt,
   });
 
@@ -30,6 +34,9 @@ class UserModel extends Equatable {
   bool get isPassenger => role == 'passenger';
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
+    final bool verified = map['is_captain_verified'] == true ||
+        map['captain_status'] == 'approved';
+
     return UserModel(
       id: map['id']?.toString() ?? '',
       fullName: map['full_name']?.toString() ?? 'مستخدم سِكّة',
@@ -40,6 +47,8 @@ class UserModel extends Equatable {
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
       totalRides: (map['total_rides'] as num?)?.toInt() ?? 0,
       status: map['status']?.toString() ?? 'active',
+      isCaptainVerified: verified,
+      captainStatus: map['captain_status']?.toString() ?? (verified ? 'approved' : 'pending'),
       createdAt: map['created_at'] != null
           ? DateTime.tryParse(map['created_at'].toString())
           : null,
@@ -57,6 +66,8 @@ class UserModel extends Equatable {
       'rating': rating,
       'total_rides': totalRides,
       'status': status,
+      'is_captain_verified': isCaptainVerified,
+      'captain_status': captainStatus,
     };
   }
 
@@ -70,6 +81,8 @@ class UserModel extends Equatable {
     double? rating,
     int? totalRides,
     String? status,
+    bool? isCaptainVerified,
+    String? captainStatus,
     DateTime? createdAt,
   }) {
     return UserModel(
@@ -82,6 +95,8 @@ class UserModel extends Equatable {
       rating: rating ?? this.rating,
       totalRides: totalRides ?? this.totalRides,
       status: status ?? this.status,
+      isCaptainVerified: isCaptainVerified ?? this.isCaptainVerified,
+      captainStatus: captainStatus ?? this.captainStatus,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -97,6 +112,8 @@ class UserModel extends Equatable {
         rating,
         totalRides,
         status,
+        isCaptainVerified,
+        captainStatus,
         createdAt,
       ];
 }

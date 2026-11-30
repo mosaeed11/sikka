@@ -923,26 +923,26 @@ class _CaptainEarningsView extends StatelessWidget {
             height: 48,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: state.isSettled ? const Color(0xFF22C55E) : const Color(0xFF3525CD),
+                backgroundColor: (state.isSettled || state.outstandingDue <= 0) ? const Color(0xFF22C55E) : const Color(0xFF3525CD),
                 foregroundColor: Colors.white,
                 elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onPressed: state.isSettled ? null : () => _showSettlementModal(context),
+              onPressed: (state.isSettled || state.outstandingDue <= 0) ? null : () => _showSettlementModal(context),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      state.isSettled ? Icons.check_circle_rounded : Icons.account_balance_wallet_rounded,
+                      (state.isSettled || state.outstandingDue <= 0) ? Icons.check_circle_rounded : Icons.account_balance_wallet_rounded,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      state.isSettled
+                      (state.isSettled || state.outstandingDue <= 0)
                           ? 'تم سداد المستحقات بالكامل ✓'
                           : 'سداد المستحقات الآن (${_toArabicDigits(state.outstandingDue)} ج.م)',
                       style: const TextStyle(
@@ -1448,30 +1448,12 @@ class _CaptainEarningsView extends StatelessWidget {
           Expanded(
             child: _buildNavItem(
               index: 3,
-              label: 'الإشعارات',
-              icon: Icons.notifications_rounded,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('شاشة الإشعارات'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-            ),
-          ),
-          Expanded(
-            child: _buildNavItem(
-              index: 4,
               label: 'حسابي',
               icon: Icons.person_rounded,
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('الملف الشخصي'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
+                try {
+                  context.push(AppRoutes.profile);
+                } catch (_) {}
               },
             ),
           ),

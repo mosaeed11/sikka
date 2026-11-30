@@ -1065,23 +1065,23 @@ class _RideRequestsView extends StatelessWidget {
                     children: [
                       Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
+                        children: [
                           Text(
-                            'سارة محمود',
-                            style: TextStyle(
+                            state.queuedPassengerName,
+                            style: const TextStyle(
                               color: Color(0xFF141B2B),
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          SizedBox(width: 6),
-                          Icon(
+                          const SizedBox(width: 6),
+                          const Icon(
                             Icons.star_rounded,
                             color: Color(0xFFF59E0B),
                             size: 14,
                           ),
-                          SizedBox(width: 2),
-                          Text(
+                          const SizedBox(width: 2),
+                          const Text(
                             '4.9',
                             style: TextStyle(
                               color: Color(0xFFF59E0B),

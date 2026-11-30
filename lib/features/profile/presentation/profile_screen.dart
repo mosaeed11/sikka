@@ -7,6 +7,7 @@ import '../../../core/utils/validators.dart';
 import '../../auth/data/user_model.dart';
 import '../logic/profile_cubit.dart';
 import '../logic/profile_state.dart';
+import 'widgets/captain_verification_dialog.dart';
 
 /// Screen: 01 & 05 — User Profile & Role (حسابي)
 /// Figma node id: `21:4465`
@@ -425,9 +426,25 @@ class _ProfileView extends StatelessWidget {
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () {
+              onTap: () async {
                 if (!state.isCaptainMode) {
-                  context.read<ProfileCubit>().toggleRole();
+                  final isVerified = await context.read<ProfileCubit>().checkCaptainVerified();
+                  if (!isVerified) {
+                    if (context.mounted) {
+                      showCaptainNotVerifiedDialog(
+                        context,
+                        onProceed: () {
+                          if (context.mounted) {
+                            context.read<ProfileCubit>().toggleRole(force: true);
+                          }
+                        },
+                      );
+                    }
+                  } else {
+                    if (context.mounted) {
+                      context.read<ProfileCubit>().toggleRole(force: true);
+                    }
+                  }
                 }
               },
               child: Container(

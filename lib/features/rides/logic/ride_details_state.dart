@@ -25,7 +25,7 @@ class RideDetailsState extends Equatable {
     this.fare = 45,
     this.seatsCount = 1,
     this.rideId = 'ride_1',
-    this.captainName = 'أحمد محمود',
+    this.captainName = 'كابتن سِكّة',
     this.pickupLocation = 'محطة مترو المعادي (شارع ٩)',
     this.dropoffLocation = 'التجمع الخامس (شارع التسعين الجنوبي)',
     this.isBookingSubmitted = false,

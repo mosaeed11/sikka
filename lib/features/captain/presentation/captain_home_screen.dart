@@ -223,31 +223,50 @@ class _CaptainHomeView extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // Profile Avatar
+              // Notification button with badge
               InkWell(
                 borderRadius: BorderRadius.circular(9999),
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('ملف الكابتن الشخصي'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
+                  try {
+                    context.push(AppRoutes.notifications);
+                  } catch (_) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('شاشة الإشعارات'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  }
                 },
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF3525CD),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: Colors.white,
-                      size: 18,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF1F3FF),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.notifications_none_rounded,
+                        color: Color(0xFF464555),
+                        size: 20,
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1413,18 +1432,9 @@ class _CaptainHomeView extends StatelessWidget {
             child: _buildNavItem(
               context,
               index: 3,
-              label: 'الإشعارات',
-              icon: Icons.notifications_rounded,
-              isSelected: state.selectedNavIndex == 3,
-            ),
-          ),
-          Expanded(
-            child: _buildNavItem(
-              context,
-              index: 4,
               label: 'حسابي',
               icon: Icons.person_rounded,
-              isSelected: state.selectedNavIndex == 4,
+              isSelected: state.selectedNavIndex == 3,
             ),
           ),
         ],
@@ -1454,10 +1464,6 @@ class _CaptainHomeView extends StatelessWidget {
             context.push(AppRoutes.captainEarnings);
           } catch (_) {}
         } else if (index == 3) {
-          try {
-            context.push(AppRoutes.notifications);
-          } catch (_) {}
-        } else if (index == 4) {
           try {
             context.push(AppRoutes.profile);
           } catch (_) {}

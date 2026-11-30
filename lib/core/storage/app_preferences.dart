@@ -55,6 +55,9 @@ class AppPreferences {
     }
   }
 
+  /// Alias for savedUser
+  static UserModel? getUser() => savedUser;
+
   /// Check whether user is logged in
   static bool get isLoggedIn => savedUser != null;
 

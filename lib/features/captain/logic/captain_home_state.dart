@@ -12,12 +12,12 @@ class CaptainUpcomingRide extends Equatable {
 
   const CaptainUpcomingRide({
     this.time = '٠٨:٣٠ ص',
-    this.expectedEarnings = 160,
-    this.pickupPoint = 'المعادي (شارع ٩)',
-    this.dropoffPoint = 'التجمع الخامس (شارع التسعين الجنوبي)',
+    this.expectedEarnings = 0,
+    this.pickupPoint = '',
+    this.dropoffPoint = '',
     this.totalSeats = 4,
-    this.bookedSeats = 3,
-    this.confirmedPassengers = const ['كريم م.', 'سلمى ع.', 'محمد ت.'],
+    this.bookedSeats = 0,
+    this.confirmedPassengers = const [],
   });
 
   @override
@@ -40,9 +40,9 @@ class CaptainPendingRequest extends Equatable {
   final int secondsRemaining;
 
   const CaptainPendingRequest({
-    this.passengerName = 'عمر خالد',
-    this.route = 'محطة المترو ← التجمع',
-    this.rating = '4.8',
+    this.passengerName = 'طلب ركوب جديد',
+    this.route = '',
+    this.rating = '5.0',
     this.secondsRemaining = 10,
   });
 
@@ -65,12 +65,12 @@ class CaptainFinancialSummary extends Equatable {
   final int weeklyGrowthPercentage;
 
   const CaptainFinancialSummary({
-    this.weeklyRevenue = 850,
-    this.commissionAmount = 85,
-    this.netEarnings = 765,
+    this.weeklyRevenue = 0,
+    this.commissionAmount = 0,
+    this.netEarnings = 0,
     this.gasGoal = 1000,
-    this.gasGoalProgress = 0.76,
-    this.weeklyGrowthPercentage = 18,
+    this.gasGoalProgress = 0.0,
+    this.weeklyGrowthPercentage = 0,
   });
 
   @override
@@ -95,11 +95,11 @@ class CaptainHomeState extends Equatable {
   final bool isLoading;
 
   const CaptainHomeState({
-    this.captainName = 'أحمد',
+    this.captainName = 'كابتن سِكّة',
     this.isOnline = true,
     this.selectedNavIndex = 0,
-    this.pendingRequest = const CaptainPendingRequest(),
-    this.upcomingRide = const CaptainUpcomingRide(),
+    this.pendingRequest,
+    this.upcomingRide,
     this.financialSummary = const CaptainFinancialSummary(),
     this.isLoading = false,
   });

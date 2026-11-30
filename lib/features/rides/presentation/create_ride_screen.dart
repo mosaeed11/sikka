@@ -2004,12 +2004,7 @@ class _CreateRideView extends StatelessWidget {
       builder: (bottomSheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final filteredLocations = EgyptianLocations.all.where((loc) {
-              if (searchQuery.trim().isEmpty) return true;
-              final q = searchQuery.toLowerCase().trim();
-              return loc.title.toLowerCase().contains(q) ||
-                  loc.area.toLowerCase().contains(q);
-            }).toList();
+            final filteredLocations = EgyptianLocations.searchLocations(searchQuery);
 
             return Directionality(
               textDirection: TextDirection.rtl,
@@ -2062,7 +2057,7 @@ class _CreateRideView extends StatelessWidget {
                         });
                       },
                       decoration: InputDecoration(
-                        hintText: 'ابحث عن مسار أو منطقة...',
+                        hintText: 'ابحث في أي محافظة أو مسار بمصر...',
                         prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF6B7280)),
                         filled: true,
                         fillColor: const Color(0xFFF1F5F9),
@@ -2080,10 +2075,51 @@ class _CreateRideView extends StatelessWidget {
                       ),
                       child: ListView.separated(
                         shrinkWrap: true,
-                        itemCount: filteredLocations.length,
+                        itemCount: filteredLocations.length + (searchQuery.trim().isNotEmpty ? 1 : 0),
                         separatorBuilder: (context, index) => const Divider(height: 1),
                         itemBuilder: (context, index) {
-                          final loc = filteredLocations[index];
+                          if (searchQuery.trim().isNotEmpty && index == 0) {
+                            final queryText = searchQuery.trim();
+                            final resolved = EgyptianLocations.resolveLocation(queryText, isDropoff: isDropoff);
+                            return ListTile(
+                              leading: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: isDropoff ? const Color(0xFFFFF7ED) : const Color(0xFFE9EDFF),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isDropoff ? Icons.location_on_rounded : Icons.directions_car_rounded,
+                                  color: isDropoff ? const Color(0xFFEA580C) : const Color(0xFF3525CD),
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                'تحديد: "$queryText" في مصر',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDropoff ? const Color(0xFFEA580C) : const Color(0xFF3525CD),
+                                ),
+                              ),
+                              subtitle: const Text(
+                                'نقطة مخصصة في أي مكان بمصر',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                              ),
+                              onTap: () {
+                                if (isDropoff) {
+                                  cubit.setDropoffLocation(queryText, resolved.lat, resolved.lng);
+                                } else {
+                                  cubit.setPickupLocation(queryText, resolved.lat, resolved.lng);
+                                }
+                                Navigator.pop(bottomSheetContext);
+                              },
+                            );
+                          }
+
+                          final actualIndex = searchQuery.trim().isNotEmpty ? index - 1 : index;
+                          final loc = filteredLocations[actualIndex];
                           return ListTile(
                             leading: Container(
                               width: 36,
@@ -2107,7 +2143,7 @@ class _CreateRideView extends StatelessWidget {
                               ),
                             ),
                             subtitle: Text(
-                              loc.area,
+                              '${loc.area} • ${loc.governorate}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF6B7280),

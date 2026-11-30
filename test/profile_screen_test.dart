@@ -18,18 +18,20 @@ void main() {
     AuthCubit.resetSession();
   });
 
+  const testUser = UserModel(
+    id: 'u1',
+    fullName: 'محمد سعيد',
+    phone: '01012345678',
+    role: 'passenger',
+    rating: 4.9,
+    totalRides: 54,
+    isCaptainVerified: true,
+    captainStatus: 'approved',
+  );
+
   group('ProfileCubit Unit Tests', () {
     test('initial state has passenger mode and user info', () {
-      final cubit = ProfileCubit(
-        initialUser: const UserModel(
-          id: 'u1',
-          fullName: 'محمد سعيد',
-          phone: '01012345678',
-          role: 'passenger',
-          rating: 4.9,
-          totalRides: 54,
-        ),
-      );
+      final cubit = ProfileCubit(initialUser: testUser);
 
       expect(cubit.state.isCaptainMode, false);
       expect(cubit.state.user.fullName, 'محمد سعيد');
@@ -37,11 +39,30 @@ void main() {
       cubit.close();
     });
 
-    test('toggleRole switches between passenger and captain mode', () async {
-      final cubit = ProfileCubit();
+    test('toggleRole prevents unverified user from switching to captain mode', () async {
+      const unverifiedUser = UserModel(
+        id: 'u2',
+        fullName: 'أحمد محمود',
+        role: 'passenger',
+        isCaptainVerified: false,
+        captainStatus: 'pending',
+      );
+      final cubit = ProfileCubit(initialUser: unverifiedUser);
       expect(cubit.state.isCaptainMode, false);
 
-      await cubit.toggleRole();
+      final allowed = await cubit.toggleRole();
+      expect(allowed, false);
+      expect(cubit.state.isCaptainMode, false);
+      expect(cubit.state.user.role, 'passenger');
+      cubit.close();
+    });
+
+    test('toggleRole switches between passenger and captain mode when verified', () async {
+      final cubit = ProfileCubit(initialUser: testUser);
+      expect(cubit.state.isCaptainMode, false);
+
+      final allowed = await cubit.toggleRole();
+      expect(allowed, true);
       expect(cubit.state.isCaptainMode, true);
       expect(cubit.state.user.role, 'captain');
 
@@ -52,7 +73,7 @@ void main() {
     });
 
     test('updateFullName updates user full name', () async {
-      final cubit = ProfileCubit();
+      final cubit = ProfileCubit(initialUser: testUser);
       await cubit.updateFullName('أحمد علي');
       expect(cubit.state.user.fullName, 'أحمد علي');
       cubit.close();
@@ -61,7 +82,7 @@ void main() {
 
   group('ProfileScreen Widget Tests', () {
     testWidgets('renders user profile screen with all master cards and actions', (tester) async {
-      final cubit = ProfileCubit();
+      final cubit = ProfileCubit(initialUser: testUser);
 
       await tester.pumpWidget(
         MaterialApp(

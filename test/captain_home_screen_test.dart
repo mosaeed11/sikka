@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sikka/features/captain/logic/captain_home_cubit.dart';
+import 'package:sikka/features/captain/logic/captain_home_state.dart';
 import 'package:sikka/features/captain/presentation/captain_home_screen.dart';
 
 void main() {
@@ -8,9 +10,38 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.resetPhysicalSize);
 
+    final testCubit = CaptainHomeCubit(
+      initialState: const CaptainHomeState(
+        captainName: 'أحمد',
+        pendingRequest: CaptainPendingRequest(
+          passengerName: 'عمر خالد',
+          route: 'محطة المترو ← التجمع',
+          rating: '4.8',
+          secondsRemaining: 10,
+        ),
+        upcomingRide: CaptainUpcomingRide(
+          time: '٠٨:٣٠ ص',
+          expectedEarnings: 160,
+          pickupPoint: 'المعادي (شارع ٩)',
+          dropoffPoint: 'التجمع الخامس (شارع التسعين الجنوبي)',
+          totalSeats: 4,
+          bookedSeats: 3,
+          confirmedPassengers: ['كريم م.', 'سلمى ع.', 'محمد ت.'],
+        ),
+        financialSummary: CaptainFinancialSummary(
+          weeklyRevenue: 850,
+          commissionAmount: 85,
+          netEarnings: 765,
+          gasGoal: 1000,
+          gasGoalProgress: 0.76,
+          weeklyGrowthPercentage: 18,
+        ),
+      ),
+    );
+
     await tester.pumpWidget(
-      const MaterialApp(
-        home: CaptainHomeScreen(),
+      MaterialApp(
+        home: CaptainHomeScreen(cubit: testCubit),
       ),
     );
     await tester.pumpAndSettle();
@@ -67,12 +98,14 @@ void main() {
       findsOneWidget,
     );
 
-    // 7. Bottom Navigation Bar
+    // 7. Bottom Navigation Bar (4 items: الرئيسية، رحلاتي، إيراداتي، حسابي)
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('رحلاتي'), findsOneWidget);
     expect(find.text('إيراداتي'), findsOneWidget);
-    expect(find.text('الإشعارات'), findsOneWidget);
     expect(find.text('حسابي'), findsOneWidget);
+
+    // Verify top header notification icon
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
     // 8. Test Tab Switching
     await tester.tap(find.text('إيراداتي'));

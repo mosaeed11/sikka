@@ -6,49 +6,9 @@ import 'wallet_state.dart';
 class WalletCubit extends Cubit<WalletState> {
   final WalletRepo _walletRepo;
 
-  WalletCubit({WalletRepo? walletRepo})
+  WalletCubit({WalletRepo? walletRepo, WalletState? initialState})
       : _walletRepo = walletRepo ?? WalletRepo(),
-        super(
-          WalletState(
-            transactions: [
-              PaymentModel(
-                id: 'tx_01',
-                userId: 'user_01',
-                amount: 200.0,
-                platformFee: 0.0,
-                netAmount: 200.0,
-                type: 'wallet_topup',
-                status: 'completed',
-                referenceNumber: 'INSTA-883921',
-                createdAt: DateTime.now().subtract(const Duration(hours: 3)),
-              ),
-              PaymentModel(
-                id: 'tx_02',
-                userId: 'user_01',
-                rideId: 'ride_102',
-                amount: 45.0,
-                platformFee: 4.5,
-                netAmount: 40.5,
-                type: 'ride_collection',
-                status: 'completed',
-                referenceNumber: 'SIKKA-39482',
-                createdAt: DateTime.now().subtract(const Duration(days: 1)),
-              ),
-              PaymentModel(
-                id: 'tx_03',
-                userId: 'user_01',
-                rideId: 'ride_098',
-                amount: 35.0,
-                platformFee: 3.5,
-                netAmount: 31.5,
-                type: 'ride_collection',
-                status: 'completed',
-                referenceNumber: 'SIKKA-19402',
-                createdAt: DateTime.now().subtract(const Duration(days: 2)),
-              ),
-            ],
-          ),
-        );
+        super(initialState ?? const WalletState());
 
   /// Select payment method
   void selectPaymentMethod(PaymentMethodType method) {
@@ -81,6 +41,21 @@ class WalletCubit extends Cubit<WalletState> {
       isLoading: false,
       message: 'تم شحن المحفظة بنجاح بمبلغ ${amount.toInt()} ج.م عبر $method',
     ));
+  }
+
+  /// Load recent transactions from Supabase
+  Future<void> loadTransactions(String userId) async {
+    if (userId.isEmpty) return;
+    emit(state.copyWith(isLoading: true));
+    try {
+      final txs = await _walletRepo.getRecentTransactions(userId);
+      emit(state.copyWith(
+        transactions: txs,
+        isLoading: false,
+      ));
+    } catch (_) {
+      emit(state.copyWith(isLoading: false));
+    }
   }
 
   /// Load captain balance and dues if captain

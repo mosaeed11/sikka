@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/supabase_config.dart';
 import 'ride_model.dart';
 
-/// Repository for Carpool Rides (إنشاء الرحلات والبحث والتطابق)
+/// Repository for Carpool Rides (إنشاء الرحلات والبحث والتطابق الحقيقي عبر سوبابيز)
 class RidesRepo {
   final SupabaseClient? _client;
 
@@ -12,20 +12,26 @@ class RidesRepo {
 
   bool get isConnected => _client != null && SupabaseConfig.isInitialized;
 
-  /// Dynamic active rides registry shared across sessions
-  static final List<RideModel> _dynamicRides = List<RideModel>.from(_mockMatchingRides);
+  /// Dynamic active rides registry created by captains in current session
+  static final List<RideModel> _dynamicRides = <RideModel>[];
 
-  /// Reset dynamic active rides registry for test isolation
+  /// Reset dynamic active rides registry
   static void resetDynamicRegistry() {
     _dynamicRides.clear();
-    _dynamicRides.addAll(_mockMatchingRides);
+  }
+
+  /// Manually add a ride to dynamic registry (useful for testing or seeding session)
+  static void addRide(RideModel ride) {
+    if (!_dynamicRides.any((r) => r.id == ride.id)) {
+      _dynamicRides.insert(0, ride);
+    }
   }
 
   /// Create and publish a new ride route by captain
   Future<RideModel> createRide(RideModel ride) async {
     RideModel created = ride;
     if (!isConnected) {
-      debugPrint('ℹ️ RidesRepo: createRide running in preview/offline mode');
+      debugPrint('ℹ️ RidesRepo: createRide saving to dynamic registry');
       created = ride.copyWith(
         id: ride.id.isNotEmpty ? ride.id : 'ride_${DateTime.now().millisecondsSinceEpoch}',
       );
@@ -53,7 +59,7 @@ class RidesRepo {
     }
   }
 
-  /// Search matching rides by pickup and dropoff queries
+  /// Search matching rides by pickup and dropoff queries from Supabase + dynamic registry
   Future<List<RideModel>> searchRides({
     String? pickupQuery,
     String? dropoffQuery,
@@ -79,13 +85,10 @@ class RidesRepo {
       }
     }
 
-    if (results.isEmpty) {
-      results = List<RideModel>.from(_dynamicRides);
-    } else {
-      for (final dr in _dynamicRides) {
-        if (!results.any((r) => r.id == dr.id)) {
-          results.insert(0, dr);
-        }
+    // Merge session-created dynamic rides
+    for (final dr in _dynamicRides) {
+      if (!results.any((r) => r.id == dr.id)) {
+        results.insert(0, dr);
       }
     }
 
@@ -114,7 +117,7 @@ class RidesRepo {
     if (fromDynamic.isNotEmpty) return fromDynamic.first;
 
     if (!isConnected) {
-      return _dynamicRides.first;
+      return _dynamicRides.isNotEmpty ? _dynamicRides.first : null;
     }
 
     try {
@@ -124,22 +127,24 @@ class RidesRepo {
           .eq('id', rideId)
           .maybeSingle();
 
-      if (response == null) return _dynamicRides.first;
+      if (response == null) {
+        return _dynamicRides.isNotEmpty ? _dynamicRides.first : null;
+      }
       return RideModel.fromMap(response);
     } catch (e) {
       debugPrint('Error in RidesRepo.getRideDetails: $e');
-      return _dynamicRides.first;
+      return _dynamicRides.isNotEmpty ? _dynamicRides.first : null;
     }
   }
 
   /// Fetch captain's active scheduled routes
   Future<List<RideModel>> getCaptainActiveRides(String captainId) async {
     final captainRides = _dynamicRides
-        .where((r) => r.captainId == captainId || r.captainId == 'captain_1' || captainId == 'captain_1')
+        .where((r) => r.captainId == captainId)
         .toList();
 
     if (!isConnected) {
-      return captainRides.isNotEmpty ? captainRides : [_dynamicRides.first];
+      return captainRides;
     }
 
     try {
@@ -156,64 +161,10 @@ class RidesRepo {
           list.insert(0, cr);
         }
       }
-      return list.isNotEmpty ? list : [_dynamicRides.first];
+      return list;
     } catch (e) {
       debugPrint('Error in RidesRepo.getCaptainActiveRides: $e');
-      return captainRides.isNotEmpty ? captainRides : [_dynamicRides.first];
+      return captainRides;
     }
   }
-
-  static final List<RideModel> _mockMatchingRides = [
-    RideModel(
-      id: 'ride_1',
-      captainId: 'captain_1',
-      captainName: 'أحمد محمود',
-      captainRating: 4.92,
-      pickupTitle: 'محطة مترو المعادي (شارع ٩)',
-      pickupLat: 29.9600,
-      pickupLng: 31.2580,
-      dropoffTitle: 'التجمع الخامس (شارع التسعين الجنوبي)',
-      dropoffLat: 30.0150,
-      dropoffLng: 31.4250,
-      departureTime: DateTime.now().add(const Duration(minutes: 15)),
-      totalSeats: 3,
-      availableSeats: 1,
-      seatPrice: 45.0,
-      notes: 'تكييف شغال، بدون تدخين، سيارة نيسان صني فضي',
-    ),
-    RideModel(
-      id: 'ride_2',
-      captainId: 'captain_2',
-      captainName: 'محمود سامي',
-      captainRating: 4.85,
-      pickupTitle: 'ميدان الحرية، المعادي',
-      pickupLat: 29.9580,
-      pickupLng: 31.2610,
-      dropoffTitle: 'الجامعة الأمريكية AUC، التجمع',
-      dropoffLat: 30.0210,
-      dropoffLng: 31.4390,
-      departureTime: DateTime.now().add(const Duration(minutes: 25)),
-      totalSeats: 3,
-      availableSeats: 2,
-      seatPrice: 40.0,
-      notes: 'سيارة هيونداي إلنترا، انطلاق دقيق',
-    ),
-    RideModel(
-      id: 'ride_3',
-      captainId: 'captain_3',
-      captainName: 'كريم ممدوح',
-      captainRating: 4.98,
-      pickupTitle: 'أوتوستراد المعادي - نزلة الدائري',
-      pickupLat: 29.9700,
-      pickupLng: 31.2720,
-      dropoffTitle: 'مجمع البنوك، التجمع الخامس',
-      dropoffLat: 30.0180,
-      dropoffLng: 31.4280,
-      departureTime: DateTime.now().add(const Duration(minutes: 40)),
-      totalSeats: 4,
-      availableSeats: 3,
-      seatPrice: 35.0,
-      notes: 'كابتن موثق، نفس الطريق اليومي للعمل',
-    ),
-  ];
 }

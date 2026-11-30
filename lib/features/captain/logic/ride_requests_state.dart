@@ -17,6 +17,7 @@ class RideRequestsState extends Equatable {
   final int requestFare;
   final int requestSeats;
   final String requestPassengerName;
+  final String queuedPassengerName;
   final String requestPickup;
   final String requestDropoff;
 
@@ -29,6 +30,7 @@ class RideRequestsState extends Equatable {
     this.requestFare = 50,
     this.requestSeats = 1,
     this.requestPassengerName = 'عمر خالد',
+    this.queuedPassengerName = 'سارة محمود',
     this.requestPickup = 'محطة مترو المعادي (على طريقك تماماً)',
     this.requestDropoff = 'شارع التسعين - عند الداون تاون',
   });
@@ -47,6 +49,7 @@ class RideRequestsState extends Equatable {
     int? requestFare,
     int? requestSeats,
     String? requestPassengerName,
+    String? queuedPassengerName,
     String? requestPickup,
     String? requestDropoff,
   }) {
@@ -59,6 +62,7 @@ class RideRequestsState extends Equatable {
       requestFare: requestFare ?? this.requestFare,
       requestSeats: requestSeats ?? this.requestSeats,
       requestPassengerName: requestPassengerName ?? this.requestPassengerName,
+      queuedPassengerName: queuedPassengerName ?? this.queuedPassengerName,
       requestPickup: requestPickup ?? this.requestPickup,
       requestDropoff: requestDropoff ?? this.requestDropoff,
     );
@@ -74,6 +78,7 @@ class RideRequestsState extends Equatable {
         requestFare,
         requestSeats,
         requestPassengerName,
+        queuedPassengerName,
         requestPickup,
         requestDropoff,
       ];

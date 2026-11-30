@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../../wallet/data/wallet_repo.dart';
 import 'captain_earnings_state.dart';
 
@@ -9,26 +11,50 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
 
   CaptainEarningsCubit({WalletRepo? walletRepo})
       : _walletRepo = walletRepo ?? WalletRepo(),
-        super(const CaptainEarningsState());
+        super(const CaptainEarningsState()) {
+    loadEarnings();
+  }
+
+  String _toArabicDigits(int value) {
+    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    final s = value.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      final digit = int.tryParse(s[i]);
+      if (digit != null) {
+        buffer.write(arabic[digit]);
+      } else {
+        buffer.write(s[i]);
+      }
+    }
+    return buffer.toString();
+  }
 
   /// Load earnings and balance from Supabase backend
   Future<void> loadEarnings({String? captainId}) async {
     try {
+      final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
       final effectiveCaptainId =
-          captainId ?? SupabaseConfig.currentUserId ?? 'captain_1';
+          captainId ?? user?.id ?? SupabaseConfig.currentUserId ?? '';
+      if (effectiveCaptainId.isEmpty) return;
+
       final balanceData = await _walletRepo.getCaptainBalance(effectiveCaptainId);
 
-      final outstanding = (balanceData['outstanding_due'] as num?)?.round() ?? 85;
-      final totalEarned = (balanceData['total_earned'] as num?)?.round() ?? 2205;
+      final outstanding = (balanceData['outstanding_due'] as num?)?.round() ?? 0;
+      final totalEarned = (balanceData['total_earned'] as num?)?.round() ?? 0;
       final creditLimit = (balanceData['credit_limit'] as num?)?.round() ?? 500;
+      final gross = totalEarned > 0 ? (totalEarned / 0.9).round() : 0;
+      final fee = gross - totalEarned;
 
       emit(state.copyWith(
         outstandingDue: outstanding,
         creditLimit: creditLimit,
-        netEarnings: totalEarned.toString(),
+        netEarnings: _toArabicDigits(totalEarned),
+        grossRevenue: _toArabicDigits(gross),
+        platformFee: fee > 0 ? '-${_toArabicDigits(fee)}' : '٠',
       ));
     } catch (_) {
-      // Keep defaults
+      // Keep clean defaults
     }
   }
 
@@ -36,38 +62,9 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
   void selectPeriod(int index) {
     if (index == state.selectedPeriodIndex) return;
 
-    // Dynamically adjust statistics based on selected period
-    if (index == 0) {
-      // هذا الأسبوع
-      emit(state.copyWith(
-        selectedPeriodIndex: 0,
-        netEarnings: '٢,٢٠٥',
-        grossRevenue: '٢,٤٥٠',
-        platformFee: '-٢٤٥',
-        averagePerRide: '١٢٢٫٥',
-        completedRidesCount: 18,
-      ));
-    } else if (index == 1) {
-      // الشهر الحالي
-      emit(state.copyWith(
-        selectedPeriodIndex: 1,
-        netEarnings: '٨,٩٢٠',
-        grossRevenue: '٩,٩١٠',
-        platformFee: '-٩٩٠',
-        averagePerRide: '١٢٥٫٠',
-        completedRidesCount: 72,
-      ));
-    } else {
-      // إجمالي الرحلات
-      emit(state.copyWith(
-        selectedPeriodIndex: 2,
-        netEarnings: '٣٤,٥٠٠',
-        grossRevenue: '٣٨,٣٣٠',
-        platformFee: '-٣,٨٣٠',
-        averagePerRide: '١٢٠٫٠',
-        completedRidesCount: 288,
-      ));
-    }
+    emit(state.copyWith(
+      selectedPeriodIndex: index,
+    ));
   }
 
   /// Settle outstanding platform commission dues (via InstaPay or Vodafone Cash) and record in Supabase
@@ -82,13 +79,16 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
     ));
 
     try {
+      final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
       final effectiveCaptainId =
-          captainId ?? SupabaseConfig.currentUserId ?? 'captain_1';
-      await _walletRepo.settleOutstandingDues(
-        captainId: effectiveCaptainId,
-        amount: amountToSettle,
-        method: method,
-      );
+          captainId ?? user?.id ?? SupabaseConfig.currentUserId ?? '';
+      if (effectiveCaptainId.isNotEmpty && amountToSettle > 0) {
+        await _walletRepo.settleOutstandingDues(
+          captainId: effectiveCaptainId,
+          amount: amountToSettle,
+          method: method,
+        );
+      }
     } catch (_) {
       // Offline fallback already updated in state
     }
@@ -98,7 +98,7 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
   void resetSettlement() {
     emit(state.copyWith(
       isSettled: false,
-      outstandingDue: 85,
+      outstandingDue: 0,
     ));
   }
 }

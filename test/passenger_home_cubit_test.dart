@@ -13,13 +13,12 @@ void main() {
       cubit.close();
     });
 
-    test('initial state loads upcoming ride and previous rides', () {
+    test('initial state initializes cleanly without dummy data', () {
       expect(cubit.state.currentNavIndex, 0);
       expect(cubit.state.destinationQuery, isEmpty);
       expect(cubit.state.selectedQuickChip, isEmpty);
-      expect(cubit.state.upcomingRide, isNotNull);
-      expect(cubit.state.upcomingRide!.captainName, 'كابتن محمود عادل');
-      expect(cubit.state.previousRides, isNotEmpty);
+      expect(cubit.state.upcomingRide, isNull);
+      expect(cubit.state.previousRides, isEmpty);
       expect(cubit.state.isLoading, isFalse);
     });
 

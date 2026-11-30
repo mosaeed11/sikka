@@ -136,15 +136,13 @@ void main() {
     expect(find.text('رايح فين؟'), findsOneWidget);
     expect(find.text('دور على رحلة'), findsOneWidget);
 
-    // Verify upcoming ride card
+    // Verify upcoming ride card (clean state without dummy data)
     expect(find.text('رحلتك القادمة'), findsOneWidget);
-    expect(find.text('مؤكدة'), findsOneWidget);
 
     // Verify previous rides section
     expect(find.text('سِكك سابقة'), findsOneWidget);
     expect(find.text('عرض السجل'), findsOneWidget);
-    expect(find.text('حجز تاني'), findsOneWidget);
-    expect(find.text('تكرار'), findsOneWidget);
+    expect(find.text('لا توجد رحلات سابقة بعد • رحلاتك المكتملة هتظهر هنا تلقائياً'), findsOneWidget);
 
     // Verify value proposition card
     expect(find.text('سِكّة مش تاكسي!'), findsOneWidget);
@@ -153,11 +151,13 @@ void main() {
     expect(find.text('رحلات نشطة في محيط المعادي'), findsOneWidget);
     expect(find.text('تحديث فوري'), findsOneWidget);
 
-    // Verify bottom navigation
+    // Verify bottom navigation (3 items: الرئيسية، رحلاتي، حسابي)
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('رحلاتي'), findsOneWidget);
-    expect(find.text('الإشعارات'), findsOneWidget);
     expect(find.text('حسابي'), findsOneWidget);
+
+    // Verify top notification button
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
     // Test Cubit interaction: Tap on quick destination chip
     await tester.tap(find.text('الشيخ زايد'));
@@ -168,12 +168,15 @@ void main() {
     await tester.tap(find.text('رحلاتي'));
     await tester.pumpAndSettle();
 
-    // Test tapping repeat ride
-    await tester.tap(find.text('حجز تاني'));
-    await tester.pumpAndSettle();
-
-    // Test tapping switch to captain role
+    // Test tapping switch to captain role shows verification apology dialog
     await tester.tap(find.text('كابتن'));
     await tester.pumpAndSettle();
+    expect(find.text('عذراً، لم يتم التحقق بعد'), findsOneWidget);
+    expect(find.text('متابعة والتبديل لحساب الكابتن'), findsOneWidget);
+
+    // Test tapping follow up / continue on verification dialog
+    await tester.tap(find.text('متابعة والتبديل لحساب الكابتن'));
+    await tester.pumpAndSettle();
+    expect(find.text('عذراً، لم يتم التحقق بعد'), findsNothing);
   });
 }

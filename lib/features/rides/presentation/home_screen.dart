@@ -4,9 +4,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/egyptian_locations.dart';
 import '../../auth/logic/auth_cubit.dart';
+import '../../profile/logic/profile_cubit.dart';
+import '../../profile/presentation/widgets/captain_verification_dialog.dart';
 import '../logic/passenger_home_cubit.dart';
 import '../logic/passenger_home_state.dart';
 
@@ -177,17 +180,48 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
             ],
           ),
 
-          // Left (RTL end): Role Switcher, Profile & Notification actions
+          // Left (RTL end): Role Switcher & Notification action
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Switch to Captain Pill
               InkWell(
                 borderRadius: BorderRadius.circular(9999),
-                onTap: () {
+                onTap: () async {
                   try {
-                    context.go(AppRoutes.captainHome);
-                  } catch (_) {}
+                    final profileCubit = ProfileCubit();
+                    final isVerified = await profileCubit.checkCaptainVerified();
+                    if (!mounted) return;
+                    if (!isVerified) {
+                      showCaptainNotVerifiedDialog(
+                        context,
+                        onProceed: () {
+                          if (mounted) {
+                            try {
+                              context.go(AppRoutes.captainHome);
+                            } catch (_) {}
+                          }
+                        },
+                      );
+                    } else {
+                      try {
+                        context.go(AppRoutes.captainHome);
+                      } catch (_) {}
+                    }
+                  } catch (_) {
+                    if (mounted) {
+                      showCaptainNotVerifiedDialog(
+                        context,
+                        onProceed: () {
+                          if (mounted) {
+                            try {
+                              context.go(AppRoutes.captainHome);
+                            } catch (_) {}
+                          }
+                        },
+                      );
+                    }
+                  }
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -222,12 +256,16 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
               InkWell(
                 borderRadius: BorderRadius.circular(9999),
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('لا توجد إشعارات جديدة حالياً'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
+                  try {
+                    context.push(AppRoutes.notifications);
+                  } catch (_) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('شاشة الإشعارات'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  }
                 },
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -260,33 +298,6 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-
-              // Profile button
-              InkWell(
-                borderRadius: BorderRadius.circular(9999),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('الملف الشخصي للراكب'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
-                },
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF3525CD),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -296,6 +307,10 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
 
   /// 2. Greeting Section with Live Cairo status pill
   Widget _buildGreetingSection() {
+    final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+    final firstName = (user?.fullName ?? '').trim().split(' ').firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    final greetingText = firstName.isNotEmpty ? 'صباح الخير يا $firstName 👋' : 'صباح الخير يا أحمد 👋';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -305,7 +320,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
           children: [
             Expanded(
               child: Text(
-                'صباح الخير يا ${AuthCubit.currentUserSession?.fullName.split(' ').first ?? 'أحمد'} 👋',
+                greetingText,
                 style: const TextStyle(
                   color: Color(0xFF141B2B),
                   fontSize: 22,
@@ -576,10 +591,15 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                             ],
                           ),
                         ),
-                        const Icon(
-                          Icons.search_rounded,
-                          color: Color(0xFF777587),
-                          size: 18,
+                        // Search icon button opens Egypt-wide destination picker
+                        IconButton(
+                          icon: const Icon(
+                            Icons.search_rounded,
+                            color: Color(0xFF3525CD),
+                            size: 20,
+                          ),
+                          tooltip: 'بحث في محافظات مصر',
+                          onPressed: () => _showDestinationPickerModal(context),
                         ),
                       ],
                     ),
@@ -591,7 +611,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
 
           const SizedBox(height: 12),
 
-          // Quick Destination Chips
+          // Quick Destination Chips across Egypt
           SizedBox(
             height: 32,
             child: ListView(
@@ -604,11 +624,17 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                 _buildQuickChip(context, '📍', 'مصر الجديدة',
                     state.selectedQuickChip == 'مصر الجديدة'),
                 const SizedBox(width: 8),
-                _buildQuickChip(
-                    context, '🏠', 'البيت', state.selectedQuickChip == 'البيت'),
+                _buildQuickChip(context, '🌊', 'الإسكندرية',
+                    state.selectedQuickChip == 'الإسكندرية'),
                 const SizedBox(width: 8),
-                _buildQuickChip(
-                    context, '🏢', 'العمل', state.selectedQuickChip == 'العمل'),
+                _buildQuickChip(context, '🏛️', 'المنصورة',
+                    state.selectedQuickChip == 'المنصورة'),
+                const SizedBox(width: 8),
+                _buildQuickChip(context, '📍', 'طنطا',
+                    state.selectedQuickChip == 'طنطا'),
+                const SizedBox(width: 8),
+                _buildQuickChip(context, '🏙️', 'التجمع الخامس',
+                    state.selectedQuickChip == 'التجمع الخامس'),
               ],
             ),
           ),
@@ -704,7 +730,63 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
   /// 4. Upcoming Confirmed Ride Card (رحلتك القادمة)
   Widget _buildUpcomingRideCard(PassengerHomeState state) {
     final ride = state.upcomingRide;
-    if (ride == null) return const SizedBox.shrink();
+    if (ride == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF1F3FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.directions_car_filled_rounded,
+                color: Color(0xFF4F46E5),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'رحلتك القادمة',
+                    style: TextStyle(
+                      color: Color(0xFF141B2B),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'لا توجد رحلات قادمة مؤكدة حالياً • ابدأ بالبحث واحجز مقعدك',
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -797,16 +879,16 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                     ),
                     const SizedBox(height: 4),
                     RichText(
-                      text: const TextSpan(
-                        style: TextStyle(
+                      text: TextSpan(
+                        style: const TextStyle(
                           color: Color(0xFF464555),
                           fontSize: 14,
                         ),
                         children: [
-                          TextSpan(text: 'غداً ٠٨:٣٠ ص إلى '),
+                          TextSpan(text: '${ride.departureTime} إلى '),
                           TextSpan(
-                            text: 'القرية الذكية',
-                            style: TextStyle(
+                            text: ride.to,
+                            style: const TextStyle(
                               color: Color(0xFF141B2B),
                               fontWeight: FontWeight.bold,
                             ),
@@ -863,19 +945,19 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                 ),
               ),
               const SizedBox(width: 6),
-              const Text(
-                'كابتن إبراهيم م.',
-                style: TextStyle(
+              Text(
+                ride.captainName,
+                style: const TextStyle(
                   color: Color(0xFF141B2B),
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(width: 4),
-              const Flexible(
+              Flexible(
                 child: Text(
-                  '• سيارة شارك (نيسان صني)',
-                  style: TextStyle(
+                  '• ${ride.carModel} (${ride.carPlate})',
+                  style: const TextStyle(
                     color: Color(0xFF6B7280),
                     fontSize: 12,
                   ),
@@ -937,31 +1019,50 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
 
         const SizedBox(height: 10),
 
-        // Route Card 1
-        _buildPreviousRideCard(
-          from: 'المعادي',
-          to: 'التجمع الخامس (الشارع التسعين)',
-          actionTitle: 'حجز تاني',
-          actionBg: const Color(0xFFE2DFFF),
-          actionTextColor: const Color(0xFF3525CD),
-          metaInfo: 'متوفر ٣ رحلات يومية',
-          priceInfo: 'متوسط ٤٥ ج.م',
-          metaIcon: Icons.directions_car_rounded,
-        ),
-
-        const SizedBox(height: 10),
-
-        // Route Card 2
-        _buildPreviousRideCard(
-          from: 'الهرم',
-          to: 'مدينة نصر (مكرم عبيد)',
-          actionTitle: 'تكرار',
-          actionBg: const Color(0xFFE9EDFF),
-          actionTextColor: const Color(0xFF464555),
-          metaInfo: 'آخر رحلة: أول أمس',
-          priceInfo: 'متوسط ٤٠ ج.م',
-          metaIcon: null,
-        ),
+        if (state.previousRides.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.history_toggle_off_rounded, color: Color(0xFF94A3B8), size: 24),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'لا توجد رحلات سابقة بعد • رحلاتك المكتملة هتظهر هنا تلقائياً',
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final prev in state.previousRides) ...[
+            _buildPreviousRideCard(
+              from: 'نقطة الانطلاق',
+              to: prev.destination,
+              actionTitle: 'حجز تاني',
+              actionBg: const Color(0xFFE2DFFF),
+              actionTextColor: const Color(0xFF3525CD),
+              metaInfo: prev.date,
+              priceInfo: '${prev.fare} ج.م',
+              metaIcon: Icons.directions_car_rounded,
+            ),
+            const SizedBox(height: 10),
+          ],
       ],
     );
   }
@@ -1350,7 +1451,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
     );
   }
 
-  /// 8. Bottom Navigation Bar (4 items matching Figma design)
+  /// 8. Bottom Navigation Bar (3 items: الرئيسية، رحلاتي، حسابي)
   Widget _buildBottomNavigationBar(BuildContext context, PassengerHomeState state) {
     return Container(
       height: 64,
@@ -1385,14 +1486,6 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
             context: context,
             state: state,
             index: 2,
-            icon: Icons.notifications_none_rounded,
-            label: 'الإشعارات',
-            hasBadge: true,
-          ),
-          _buildNavItem(
-            context: context,
-            state: state,
-            index: 3,
             icon: Icons.person_outline_rounded,
             label: 'حسابي',
           ),
@@ -1421,10 +1514,6 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
             context.push(AppRoutes.myRides);
           } catch (_) {}
         } else if (index == 2) {
-          try {
-            context.push(AppRoutes.notifications);
-          } catch (_) {}
-        } else if (index == 3) {
           try {
             context.push(AppRoutes.profile);
           } catch (_) {}
@@ -1485,10 +1574,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
         String filter = '';
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            final filtered = EgyptianLocations.all.where((loc) {
-              if (filter.isEmpty) return true;
-              return loc.title.contains(filter) || loc.area.contains(filter);
-            }).toList();
+            final filtered = EgyptianLocations.searchLocations(filter);
 
             return Directionality(
               textDirection: TextDirection.rtl,
@@ -1512,7 +1598,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                     ),
                     const SizedBox(height: 14),
                     const Text(
-                      'اختر نقطة الانطلاق',
+                      'اختر نقطة الانطلاق في مصر',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 16,
@@ -1524,7 +1610,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                     TextField(
                       onChanged: (val) => setSheetState(() => filter = val.trim()),
                       decoration: InputDecoration(
-                        hintText: 'ابحث عن المنطقة أو المحطة (المعادي، التجمع...)',
+                        hintText: 'ابحث في أي محافظة أو شارع (القاهرة، الإسكندرية، طنطا...)',
                         prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF3525CD)),
                         filled: true,
                         fillColor: const Color(0xFFF1F5F9),
@@ -1540,16 +1626,146 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                       constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.45),
                       child: ListView.separated(
                         shrinkWrap: true,
-                        itemCount: filtered.length,
+                        itemCount: filtered.length + (filter.isNotEmpty ? 1 : 0),
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (_, index) {
-                          final loc = filtered[index];
+                          if (filter.isNotEmpty && index == 0) {
+                            return ListTile(
+                              leading: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFE9EDFF),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.add_location_alt_rounded, color: Color(0xFF3525CD), size: 18),
+                              ),
+                              title: Text('تحديد: "$filter" في مصر', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF3525CD))),
+                              subtitle: const Text('نقطة انطلاق مخصصة بأي مكان في مصر', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                              onTap: () {
+                                context.read<PassengerHomeCubit>().updatePickupQuery(filter);
+                                Navigator.pop(ctx);
+                              },
+                            );
+                          }
+
+                          final actualIndex = filter.isNotEmpty ? index - 1 : index;
+                          final loc = filtered[actualIndex];
                           return ListTile(
                             leading: const Icon(Icons.location_on_rounded, color: Color(0xFF3525CD)),
                             title: Text(loc.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                            subtitle: Text(loc.area, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            subtitle: Text('${loc.area} • ${loc.governorate}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                             onTap: () {
                               context.read<PassengerHomeCubit>().updatePickupQuery(loc.title);
+                              Navigator.pop(ctx);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showDestinationPickerModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        String filter = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final filtered = EgyptianLocations.searchLocations(filter);
+
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'اختر وجهتك في أي مكان بمصر',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF141B2B),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      onChanged: (val) => setSheetState(() => filter = val.trim()),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث عن وجهتك (الإسكندرية، المنصورة، زايد، التجمع...)',
+                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF3525CD)),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.45),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: filtered.length + (filter.isNotEmpty ? 1 : 0),
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          if (filter.isNotEmpty && index == 0) {
+                            return ListTile(
+                              leading: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFFF7ED),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.flag_rounded, color: Color(0xFFEA580C), size: 18),
+                              ),
+                              title: Text('تحديد: "$filter" في مصر', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFFEA580C))),
+                              subtitle: const Text('وجهة مخصصة في أي مكان بمصر', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                              onTap: () {
+                                context.read<PassengerHomeCubit>().updateDestinationQuery(filter);
+                                Navigator.pop(ctx);
+                              },
+                            );
+                          }
+
+                          final actualIndex = filter.isNotEmpty ? index - 1 : index;
+                          final loc = filtered[actualIndex];
+                          return ListTile(
+                            leading: const Icon(Icons.location_on_rounded, color: Color(0xFFEA580C)),
+                            title: Text(loc.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            subtitle: Text('${loc.area} • ${loc.governorate}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            onTap: () {
+                              context.read<PassengerHomeCubit>().updateDestinationQuery(loc.title);
                               Navigator.pop(ctx);
                             },
                           );

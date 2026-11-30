@@ -14,15 +14,13 @@ void main() {
     });
 
     test('initial state has default captain properties and active status', () {
-      expect(cubit.state.captainName, 'أحمد');
+      expect(cubit.state.captainName, 'كابتن سِكّة');
       expect(cubit.state.isOnline, true);
       expect(cubit.state.selectedNavIndex, 0);
-      expect(cubit.state.pendingRequest, isNotNull);
-      expect(cubit.state.pendingRequest?.passengerName, 'عمر خالد');
-      expect(cubit.state.upcomingRide, isNotNull);
-      expect(cubit.state.upcomingRide?.expectedEarnings, 160);
-      expect(cubit.state.financialSummary.weeklyRevenue, 850);
-      expect(cubit.state.financialSummary.netEarnings, 765);
+      expect(cubit.state.pendingRequest, isNull);
+      expect(cubit.state.upcomingRide, isNull);
+      expect(cubit.state.financialSummary.weeklyRevenue, 0);
+      expect(cubit.state.financialSummary.netEarnings, 0);
     });
 
     test('toggleOnlineStatus switches online state', () {
@@ -49,8 +47,6 @@ void main() {
     });
 
     test('dismissPendingRequest sets pendingRequest to null', () {
-      expect(cubit.state.pendingRequest, isNotNull);
-
       cubit.dismissPendingRequest();
       expect(cubit.state.pendingRequest, isNull);
     });

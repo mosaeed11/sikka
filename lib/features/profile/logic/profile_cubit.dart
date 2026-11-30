@@ -2,14 +2,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/storage/app_preferences.dart';
 import '../../auth/data/user_model.dart';
 import '../../auth/logic/auth_cubit.dart';
+import '../../captain/data/captain_repo.dart';
 import '../data/profile_repo.dart';
 import 'profile_state.dart';
 
 class ProfileCubit extends Cubit<ProfileState> {
   final ProfileRepo _profileRepo;
+  final CaptainRepo _captainRepo;
 
-  ProfileCubit({ProfileRepo? profileRepo, UserModel? initialUser})
-      : _profileRepo = profileRepo ?? ProfileRepo(),
+  ProfileCubit({
+    ProfileRepo? profileRepo,
+    CaptainRepo? captainRepo,
+    UserModel? initialUser,
+  })  : _profileRepo = profileRepo ?? ProfileRepo(),
+        _captainRepo = captainRepo ?? CaptainRepo(),
         super(
           ProfileState(
             user: initialUser ??
@@ -17,32 +23,59 @@ class ProfileCubit extends Cubit<ProfileState> {
                 AppPreferences.savedUser ??
                 const UserModel(
                   id: 'user_01',
-                  fullName: 'محمد سعيد',
-                  phone: '01012345678',
-                  email: 'mosaeed@sikka.app',
+                  fullName: 'مستخدم سِكّة',
                   role: 'passenger',
-                  rating: 4.92,
-                  totalRides: 54,
+                  rating: 5.0,
+                  totalRides: 0,
                   status: 'active',
                 ),
             isCaptainMode: (initialUser ?? AuthCubit.currentUserSession ?? AppPreferences.savedUser)?.isCaptain ?? false,
           ),
         );
 
-  /// Toggle role between passenger and captain
-  Future<void> toggleRole() async {
+  /// Check whether current user is verified as a Captain
+  Future<bool> checkCaptainVerified() async {
+    final uid = state.user.id.isNotEmpty
+        ? state.user.id
+        : (AuthCubit.currentUserSession?.id ?? AppPreferences.savedUser?.id ?? '');
+
+    if (uid.isEmpty) return false;
+
+    if (state.user.isCaptainVerified || state.user.captainStatus == 'approved') {
+      return true;
+    }
+
+    final verified = await _captainRepo.isCaptainVerified(uid);
+    if (verified) {
+      final updatedUser = state.user.copyWith(
+        isCaptainVerified: true,
+        captainStatus: 'approved',
+      );
+      emit(state.copyWith(user: updatedUser));
+      await AppPreferences.saveUser(updatedUser);
+      return true;
+    }
+
+    return false;
+  }
+
+  /// Toggle role between passenger and captain (verifies captain status first)
+  Future<bool> toggleRole({bool force = false}) async {
     final nextMode = !state.isCaptainMode;
+
+    if (nextMode && !force) {
+      final isVerified = await checkCaptainVerified();
+      if (!isVerified) {
+        emit(state.copyWith(
+          message: 'عذراً، لم يتم التحقق من حسابك ككابتن بعد.',
+        ));
+        return false;
+      }
+    }
+
     final updatedRole = nextMode ? 'captain' : 'passenger';
-    final updatedUser = UserModel(
-      id: state.user.id,
-      fullName: state.user.fullName,
-      phone: state.user.phone,
-      email: state.user.email,
+    final updatedUser = state.user.copyWith(
       role: updatedRole,
-      avatarUrl: state.user.avatarUrl,
-      rating: state.user.rating,
-      totalRides: state.user.totalRides,
-      status: state.user.status,
     );
 
     AuthCubit().updateActiveProfile(role: updatedRole);
@@ -55,6 +88,7 @@ class ProfileCubit extends Cubit<ProfileState> {
           ? 'تم التحويل إلى وضع الكابتن 🚗'
           : 'تم التحويل إلى وضع الراكب 👤',
     ));
+    return true;
   }
 
   /// Update full profile data (Full Name and Egyptian Mobile Phone)
@@ -65,16 +99,9 @@ class ProfileCubit extends Cubit<ProfileState> {
 
     emit(state.copyWith(isLoading: true));
 
-    final updatedUser = UserModel(
-      id: state.user.id,
+    final updatedUser = state.user.copyWith(
       fullName: newName,
       phone: newPhone,
-      email: state.user.email,
-      role: state.user.role,
-      avatarUrl: state.user.avatarUrl,
-      rating: state.user.rating,
-      totalRides: state.user.totalRides,
-      status: state.user.status,
     );
 
     // Save persistently to SharedPreferences

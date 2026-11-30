@@ -16,9 +16,9 @@ class WalletRepo {
   Future<Map<String, dynamic>> getCaptainBalance(String captainId) async {
     if (!isConnected) {
       return {
-        'outstanding_due': 85.0,
+        'outstanding_due': 0.0,
         'credit_limit': 500.0,
-        'total_earned': 2205.0,
+        'total_earned': 0.0,
         'is_suspended': false,
       };
     }
@@ -43,9 +43,9 @@ class WalletRepo {
     } catch (e) {
       debugPrint('Error in WalletRepo.getCaptainBalance: $e');
       return {
-        'outstanding_due': 85.0,
+        'outstanding_due': 0.0,
         'credit_limit': 500.0,
-        'total_earned': 2205.0,
+        'total_earned': 0.0,
         'is_suspended': false,
       };
     }
@@ -148,26 +148,7 @@ class WalletRepo {
   /// Fetch recent transaction ledger for captain or passenger
   Future<List<PaymentModel>> getRecentTransactions(String userId) async {
     if (!isConnected) {
-      return [
-        PaymentModel(
-          id: 'tx_1',
-          userId: userId,
-          amount: 150.0,
-          platformFee: 15.0,
-          netAmount: 135.0,
-          type: 'ride_collection',
-          createdAt: DateTime.now(),
-        ),
-        PaymentModel(
-          id: 'tx_2',
-          userId: userId,
-          amount: 90.0,
-          platformFee: 9.0,
-          netAmount: 81.0,
-          type: 'ride_collection',
-          createdAt: DateTime.now().subtract(const Duration(days: 1)),
-        ),
-      ];
+      return [];
     }
 
     try {

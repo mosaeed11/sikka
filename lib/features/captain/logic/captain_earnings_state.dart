@@ -22,12 +22,12 @@ class CaptainEarningsState extends Equatable {
   const CaptainEarningsState({
     this.selectedPeriodIndex = 0,
     this.isSettled = false,
-    this.outstandingDue = 85,
-    this.netEarnings = '٢,٢٠٥',
-    this.grossRevenue = '٢,٤٥٠',
-    this.platformFee = '-٢٤٥',
-    this.averagePerRide = '١٢٢٫٥',
-    this.completedRidesCount = 18,
+    this.outstandingDue = 0,
+    this.netEarnings = '٠',
+    this.grossRevenue = '٠',
+    this.platformFee = '٠',
+    this.averagePerRide = '٠',
+    this.completedRidesCount = 0,
     this.creditLimit = 500,
     this.settlementDay = 'الخميس',
   });

@@ -942,16 +942,19 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                     Wrap(
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      children: const [
-                        Text(
-                          'أحمد محمود',
-                          style: TextStyle(
-                            color: Color(0xFF141B2B),
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                      children: [
+                        BlocBuilder<RideDetailsCubit, RideDetailsState>(
+                          buildWhen: (prev, curr) => prev.captainName != curr.captainName,
+                          builder: (context, state) => Text(
+                            state.captainName,
+                            style: const TextStyle(
+                              color: Color(0xFF141B2B),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                        Icon(
+                        const Icon(
                           Icons.verified_rounded,
                           color: Color(0xFF3525CD),
                           size: 16,
@@ -1007,10 +1010,11 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
               InkWell(
                 borderRadius: BorderRadius.circular(9999),
                 onTap: () {
+                  final captName = context.read<RideDetailsCubit>().state.captainName;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('فتح محادثة مع الكابتن أحمد محمود...'),
-                      duration: Duration(seconds: 2),
+                    SnackBar(
+                      content: Text('فتح محادثة مع الكابتن $captName...'),
+                      duration: const Duration(seconds: 2),
                     ),
                   );
                 },
@@ -1852,14 +1856,19 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'تم إرسال طلبك للكابتن أحمد محمود، وهيتم إشعارك فور تأكيد المقعد.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
+                Builder(
+                  builder: (ctx) {
+                    final captName = context.read<RideDetailsCubit>().state.captainName;
+                    return Text(
+                      'تم إرسال طلبك للكابتن $captName، وهيتم إشعارك فور تأكيد المقعد.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 20),
                 SizedBox(

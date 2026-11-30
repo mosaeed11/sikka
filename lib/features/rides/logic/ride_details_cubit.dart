@@ -24,7 +24,7 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
           fare: initialFare ?? 45,
           seatsCount: initialSeatsCount ?? 1,
           rideId: initialRideId ?? 'ride_1',
-          captainName: initialCaptainName ?? 'أحمد محمود',
+          captainName: initialCaptainName ?? 'كابتن سِكّة',
           pickupLocation: initialPickup ?? 'محطة مترو المعادي (شارع ٩)',
           dropoffLocation: initialDropoff ?? 'التجمع الخامس (شارع التسعين الجنوبي)',
         ));
