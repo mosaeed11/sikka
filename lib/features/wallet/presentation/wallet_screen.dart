@@ -1,35 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/custom_button.dart';
-import '../logic/finance_ui_cubit.dart';
-import '../logic/finance_ui_state.dart';
-import 'widgets/commission_policy_card.dart';
+import '../logic/wallet_cubit.dart';
+import '../logic/wallet_state.dart';
 
-/// Screen 06-08: Captain Finance & Commission
-/// Matching Figma Frame `21:3441` (Hero `21:3462`, Commission `21:3516`, Ledger `21:3554`)
+/// Screen: 01 & 02 — Payment & Checkout / Wallet (طريقة الدفع والمحفظة)
+/// Figma node id: `21:3847`
 class WalletScreen extends StatelessWidget {
-  final bool showAppBar;
+  final WalletCubit? cubit;
 
-  const WalletScreen({
-    super.key,
-    this.showAppBar = true,
-  });
+  const WalletScreen({super.key, this.cubit});
 
   @override
   Widget build(BuildContext context) {
+    if (cubit != null) {
+      return BlocProvider.value(
+        value: cubit!,
+        child: const _WalletView(),
+      );
+    }
     return BlocProvider(
-      create: (_) => FinanceUiCubit(),
-      child: _WalletView(showAppBar: showAppBar),
+      create: (_) => WalletCubit(),
+      child: const _WalletView(),
     );
   }
 }
 
 class _WalletView extends StatelessWidget {
-  final bool showAppBar;
+  const _WalletView();
 
-  const _WalletView({required this.showAppBar});
+  String _formatArabicDigits(String input) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return input.split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,267 +45,96 @@ class _WalletView extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.surfaceSoft,
-        appBar: showAppBar
-            ? AppBar(
-                backgroundColor: AppColors.surfaceDefault,
-                elevation: 0,
-                title: const Text(
-                  'الإيرادات والعمولة',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                centerTitle: true,
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.info_outline_rounded,
-                        color: AppColors.brandIndigo),
-                    onPressed: () {
-                      context.push('/earnings-details');
-                    },
-                  ),
-                ],
-              )
-            : null,
-        body: SafeArea(
-          child: BlocConsumer<FinanceUiCubit, FinanceUiState>(
-            listener: (context, state) {
-              if (state.isSettledSuccessfully) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تمت تسوية العمولة وتحديث الحساب بنجاح!'),
-                    backgroundColor: AppColors.success,
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-                context.read<FinanceUiCubit>().resetSettlementStatus();
+        appBar: AppBar(
+          backgroundColor: AppColors.surfaceDefault,
+          elevation: 0.5,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.textPrimary, size: 20),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.passengerHome);
               }
             },
-            builder: (context, state) {
-              final cubit = context.read<FinanceUiCubit>();
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s16,
-                  vertical: AppSpacing.s12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Time Filter Tabs (Figma Node 21:3444)
-                    _buildTimeFilterTabs(context, state, cubit),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Suspended Account Alert Banner (if applicable or test mode)
-                    if (state.isSuspended) ...[
-                      _buildSuspensionAlert(context),
-                      const SizedBox(height: AppSpacing.s16),
-                    ],
-
-                    // Hero Transparent Earnings Summary Card (Node 21:3462)
-                    _buildHeroEarningsCard(context, state),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Outstanding Cash Commission Notice Card (Node 21:3516)
-                    _buildOutstandingCommissionCard(context, state, cubit),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Commission Policy Explanation Card (Node 21:3536)
-                    const CommissionPolicyCard(
-                      captainPercent: 90.0,
-                      sikkaPercent: 10.0,
-                    ),
-
-                    const SizedBox(height: AppSpacing.s20),
-
-                    // Recent Completed Trips Ledger (Node 21:3554)
-                    _buildRecentTransactionsHeader(context),
-                    const SizedBox(height: AppSpacing.s10),
-                    ...state.recentTrips.map(
-                      (trip) => _buildTransactionItem(context, trip),
-                    ),
-
-                    const SizedBox(height: AppSpacing.s20),
-
-                    // Simulation Demo Switcher for Suspended Account testing
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.s12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
-                        borderRadius: AppRadius.radiusMd,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'معاينة شاشة الحساب الموقوف (محاكاة):',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          Switch(
-                            value: state.isSuspended,
-                            activeThumbColor: AppColors.error,
-                            onChanged: (val) {
-                              cubit.toggleSuspensionForDemo(val);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.s24),
-                  ],
+          ),
+          centerTitle: true,
+          title: const Text(
+            'المحفظة وطرق الدفع',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        body: BlocConsumer<WalletCubit, WalletState>(
+          listener: (context, state) {
+            if (state.message != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    state.message!,
+                    style: const TextStyle(fontFamily: 'Cairo'),
+                  ),
+                  duration: const Duration(seconds: 3),
+                  backgroundColor: AppColors.success,
                 ),
               );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimeFilterTabs(
-    BuildContext context,
-    FinanceUiState state,
-    FinanceUiCubit cubit,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDefault,
-        borderRadius: AppRadius.radiusMd,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildFilterPill(
-              title: 'اليوم',
-              isSelected: state.timeFilter == FinanceTimeFilter.today,
-              onTap: () => cubit.setTimeFilter(FinanceTimeFilter.today),
-            ),
-          ),
-          Expanded(
-            child: _buildFilterPill(
-              title: 'هذا الأسبوع',
-              isSelected: state.timeFilter == FinanceTimeFilter.thisWeek,
-              onTap: () => cubit.setTimeFilter(FinanceTimeFilter.thisWeek),
-            ),
-          ),
-          Expanded(
-            child: _buildFilterPill(
-              title: 'هذا الشهر',
-              isSelected: state.timeFilter == FinanceTimeFilter.thisMonth,
-              onTap: () => cubit.setTimeFilter(FinanceTimeFilter.thisMonth),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterPill({
-    required String title,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.radiusSm,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.brandIndigo : Colors.transparent,
-          borderRadius: AppRadius.radiusSm,
-        ),
-        child: Center(
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuspensionAlert(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push('/suspended-account'),
-      borderRadius: AppRadius.radiusMd,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.s14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2), // Red 50
-          borderRadius: AppRadius.radiusMd,
-          border: Border.all(color: AppColors.error),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded,
-                color: AppColors.error, size: 24),
-            const SizedBox(width: AppSpacing.s10),
-            Expanded(
+            }
+          },
+          builder: (context, state) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    'تنبيه: حساب الكابتن موقوف مؤقتاً',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.error,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'تجاوزت العمولة المستحقة الحد الأقصى (٢٥٠ ج.م). اضغط للسداد.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF991B1B),
-                    ),
-                  ),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Master Balance Card
+                  _buildBalanceMasterCard(context, state),
+
+                  const SizedBox(height: 16),
+
+                  // 2. Provider-Neutral Payment Method Selection
+                  _buildPaymentMethodsSection(context, state),
+
+                  const SizedBox(height: 16),
+
+                  // 3. Platform Fair Commission Guarantee Card
+                  _buildCommissionGuaranteeCard(),
+
+                  const SizedBox(height: 16),
+
+                  // 4. Transaction Ledger & History
+                  _buildTransactionHistory(context, state),
+
+                  const SizedBox(height: 24),
                 ],
               ),
-            ),
-            const Icon(Icons.arrow_back_ios_rounded,
-                size: 14, color: AppColors.error),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildHeroEarningsCard(BuildContext context, FinanceUiState state) {
+  // 1. Balance Master Card
+  Widget _buildBalanceMasterCard(BuildContext context, WalletState state) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s20),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            AppColors.brandIndigoDark,
-            AppColors.brandIndigo,
-          ],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
+          colors: [AppColors.brandIndigo, AppColors.brandIndigoDeep],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        borderRadius: AppRadius.radiusXl,
-        boxShadow: [
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
           BoxShadow(
-            color: AppColors.brandIndigo.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Color(0x254F46E5),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -307,24 +144,31 @@ class _WalletView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'صافي أرباحك المقدرة',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textOnDark,
-                ),
+              const Row(
+                children: [
+                  Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 22),
+                  SizedBox(width: 8),
+                  Text(
+                    'رصيد محفظة سِكّة',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: AppRadius.radiusFull,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
-                  'وضع مالي نشط',
+                  'آمن ومشفر',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
@@ -332,48 +176,266 @@ class _WalletView extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
           Text(
-            '${state.netEarnings.toStringAsFixed(0)} ج.م',
+            '${_formatArabicDigits(state.balance.toStringAsFixed(2))} ج.م',
             style: const TextStyle(
-              fontSize: 32,
+              fontFamily: 'Cairo',
+              fontSize: 28,
               fontWeight: FontWeight.bold,
               color: Colors.white,
-              letterSpacing: -0.5,
+              letterSpacing: 0.5,
             ),
           ),
-          const SizedBox(height: AppSpacing.s16),
-          // Quick Metrics Strip (Node 21:3504)
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.s12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: AppRadius.radiusMd,
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _showTopUpModal(context),
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: AppColors.brandIndigo),
+                  label: const Text(
+                    'شحن المحفظة',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.brandIndigo,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('التحويل متاح بين مستخدمي سِكّة عبر رقم الهاتف المسجل.', style: TextStyle(fontFamily: 'Cairo')),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.send_rounded, size: 18, color: Colors.white),
+                  label: const Text(
+                    'تحويل لصديق',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.white70),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 2. Provider-Neutral Payment Method Selection
+  Widget _buildPaymentMethodsSection(BuildContext context, WalletState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'طريقة الدفع الافتراضية للرحلات',
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceDefault,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              _buildPaymentOption(
+                context: context,
+                type: PaymentMethodType.cash,
+                isSelected: state.selectedPaymentMethod == PaymentMethodType.cash,
+                icon: Icons.payments_outlined,
+                title: 'كاش مباشرة للكابتن',
+                subtitle: 'ادفع نقداً عند الوصول - الخيار الأكثر مرونة في مصر',
+                badgeText: 'مفضل للركاب',
+              ),
+              const Divider(height: 1, indent: 56, color: AppColors.border),
+              _buildPaymentOption(
+                context: context,
+                type: PaymentMethodType.wallet,
+                isSelected: state.selectedPaymentMethod == PaymentMethodType.wallet,
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'رصيد محفظة سِكّة',
+                subtitle: 'خصم تلقائي فوري وسلس بدون الحاجة لفكة',
+                badgeText: '${_formatArabicDigits(state.balance.toInt().toString())} ج.م متاح',
+              ),
+              const Divider(height: 1, indent: 56, color: AppColors.border),
+              _buildPaymentOption(
+                context: context,
+                type: PaymentMethodType.instapay,
+                isSelected: state.selectedPaymentMethod == PaymentMethodType.instapay,
+                icon: Icons.flash_on_rounded,
+                title: 'إنستاباي InstaPay',
+                subtitle: 'تحويل لحظي مباشر لحساب الكابتن أو سِكّة',
+              ),
+              const Divider(height: 1, indent: 56, color: AppColors.border),
+              _buildPaymentOption(
+                context: context,
+                type: PaymentMethodType.vodafone,
+                isSelected: state.selectedPaymentMethod == PaymentMethodType.vodafone,
+                icon: Icons.phone_android_rounded,
+                title: 'المحافظ الإلكترونية الذكية',
+                subtitle: 'فودافون كاش، أورنج كاش، اتصالات، وي باي',
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentOption({
+    required BuildContext context,
+    required PaymentMethodType type,
+    required bool isSelected,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    String? badgeText,
+  }) {
+    return InkWell(
+      onTap: () => context.read<WalletCubit>().selectPaymentMethod(type),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.brandIndigo.withValues(alpha: 0.1) : AppColors.surfaceSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 22,
+                color: isSelected ? AppColors.brandIndigo : AppColors.textSecondary,
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 14,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (badgeText != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandIndigoLight.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.brandIndigo,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: isSelected ? AppColors.brandIndigo : AppColors.divider,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 3. Platform Fair Commission Guarantee Card
+  Widget _buildCommissionGuaranteeCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_outlined, color: AppColors.success, size: 24),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildMetricColumn(
-                  label: 'المشاوير المشتركة',
-                  value: '${state.completedRides} مشوار',
+                Text(
+                  'ضمان عمولة سِكّة العادلة (١٠٪ فقط)',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF166534),
+                  ),
                 ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.2),
-                ),
-                _buildMetricColumn(
-                  label: 'الكيلومترات',
-                  value: '${state.sharedKm} كم',
-                ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.2),
-                ),
-                _buildMetricColumn(
-                  label: 'نسبة احتفاظك',
-                  value: '٩٠٪',
+                SizedBox(height: 2),
+                Text(
+                  'عمولة منصة سِكّة ثابتة ١٠٪ فقط من قيمة كل رحلة لضمان استدامة السيرفرات والأمان. لا توجد أي زيادات مفاجئة في وقت الذروة (Surge Pricing).',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: Color(0xFF15803D),
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -383,209 +445,229 @@ class _WalletView extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricColumn({required String label, required String value}) {
+  // 4. Transaction History
+  Widget _buildTransactionHistory(BuildContext context, WalletState state) {
     return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.white.withValues(alpha: 0.75),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOutstandingCommissionCard(
-    BuildContext context,
-    FinanceUiState state,
-    FinanceUiCubit cubit,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.s16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDefault,
-        borderRadius: AppRadius.radiusLg,
-        border: Border.all(
-          color: state.isSuspended ? AppColors.error : AppColors.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: state.isSuspended
-                        ? AppColors.error
-                        : AppColors.brandIndigo,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'العمولة المستحقة لسِكّة (١٠٪)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '${state.outstandingCommission.toStringAsFixed(0)} ج.م',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: state.isSuspended
-                      ? AppColors.error
-                      : AppColors.brandIndigoDeep,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            state.outstandingCommission > 0
-                ? 'مستحقات الرحلات النقدية المطلوب تحويلها للمنصة. الحد الأقصى المسموح: ${state.maxAllowedDebtThreshold.toStringAsFixed(0)} ج.م.'
-                : 'رصيد عمولتك مسدد بالكامل! شكراً لالتزامك.',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          if (state.outstandingCommission > 0) ...[
-            const SizedBox(height: AppSpacing.s12),
-            CustomButton(
-              text:
-                  'تسوية العمولة (${state.outstandingCommission.toStringAsFixed(0)} ج.م)',
-              height: 44,
-              isLoading: state.isSettling,
-              onPressed: cubit.settleCommission,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecentTransactionsHeader(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'سجل الرحلات الأخيرة والعمولة',
+          'سجل المعاملات والمدفوعات',
           style: TextStyle(
-            fontSize: 15,
+            fontFamily: 'Cairo',
+            fontSize: 14,
             fontWeight: FontWeight.bold,
             color: AppColors.textPrimary,
           ),
         ),
-        InkWell(
-          onTap: () => context.push('/earnings-details'),
-          child: const Text(
-            'عرض التفاصيل',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.brandIndigo,
-            ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceDefault,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
           ),
+          child: state.transactions.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      'لا توجد معاملات مسجلة حتى الآن.',
+                      style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: state.transactions.length,
+                  separatorBuilder: (_, index) => const Divider(height: 1, indent: 56, color: AppColors.border),
+                  itemBuilder: (context, index) {
+                    final tx = state.transactions[index];
+                    final isTopUp = tx.type == 'wallet_topup';
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: isTopUp
+                                ? AppColors.success.withValues(alpha: 0.12)
+                                : const Color(0xFFFEE2E2),
+                            child: Icon(
+                              isTopUp ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                              color: isTopUp ? AppColors.success : AppColors.error,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isTopUp ? 'شحن رصيد المحفظة' : 'دفع قيمة رحلة سِكّة',
+                                  style: const TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'رقم مرجعي: ${tx.referenceNumber ?? tx.id}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 11,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '${isTopUp ? '+' : '-'}${_formatArabicDigits(tx.amount.toInt().toString())} ج.م',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: isTopUp ? AppColors.success : AppColors.textPrimary,
+                                ),
+                              ),
+                              const Text(
+                                'ناجحة ✓',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 10,
+                                  color: AppColors.success,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );
   }
 
-  Widget _buildTransactionItem(
-    BuildContext context,
-    FinanceTripLedgerItem trip,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.s10),
-      padding: const EdgeInsets.all(AppSpacing.s12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDefault,
-        borderRadius: AppRadius.radiusMd,
-        border: Border.all(color: AppColors.border),
+  void _showTopUpModal(BuildContext context) {
+    double selectedAmount = 100.0;
+    String selectedMethod = 'إنستاباي InstaPay';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: AppRadius.radiusSm,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              top: 20,
+              left: 20,
+              right: 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'شحن محفظة سِكّة',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.directions_car_rounded,
-                  color: AppColors.brandIndigo,
-                  size: 20,
+                const SizedBox(height: 12),
+                const Text(
+                  'اختر المبلغ المراد شحنه:',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textSecondary),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.s10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trip.routeTitle,
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [50.0, 100.0, 200.0, 500.0].map((amt) {
+                    final isSel = selectedAmount == amt;
+                    return InkWell(
+                      onTap: () => setModalState(() => selectedAmount = amt),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isSel ? AppColors.brandIndigo : AppColors.surfaceSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isSel ? AppColors.brandIndigo : AppColors.border,
+                          ),
+                        ),
+                        child: Text(
+                          '${_formatArabicDigits(amt.toInt().toString())} ج.م',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isSel ? Colors.white : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'اختر وسيلة الدفع للشحن:',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.flash_on_rounded, color: AppColors.brandIndigo),
+                  title: const Text('إنستاباي InstaPay (تحويل لحظي مجاني)', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                  trailing: selectedMethod.contains('إنستاباي') ? const Icon(Icons.check_circle_rounded, color: AppColors.brandIndigo) : null,
+                  onTap: () => setModalState(() => selectedMethod = 'إنستاباي InstaPay'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.phone_android_rounded, color: Color(0xFFE11D48)),
+                  title: const Text('فودافون كاش ومحافظ المحمول', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                  trailing: selectedMethod.contains('فودافون') ? const Icon(Icons.check_circle_rounded, color: AppColors.brandIndigo) : null,
+                  onTap: () => setModalState(() => selectedMethod = 'فودافون كاش'),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.read<WalletCubit>().topUpWallet(selectedAmount, selectedMethod);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.brandIndigo,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(
+                    'تأكيد شحن ${_formatArabicDigits(selectedAmount.toInt().toString())} ج.م',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    trip.dateText,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '+${trip.grossFare.toStringAsFixed(0)} ج.م',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.success,
                 ),
-              ),
-              Text(
-                'عمولة: -${trip.commissionDeducted.toStringAsFixed(0)} ج.م',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

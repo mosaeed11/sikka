@@ -1,11 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../logic/verification_cubit.dart';
+import '../logic/verification_state.dart';
 
-/// Screen 09 & 10: Verification Status & Documents
-/// Matching Figma Frame `21:4049` (Hero `21:4055`, Documents Matrix `21:4101`, Actions `21:4171`)
+/// Screen: 09 & 10 — Verification Status & Docs (حالة التحقق والأوراق الرسمية)
+/// Figma node id: `21:4049`
 class VerificationScreen extends StatelessWidget {
-  const VerificationScreen({super.key});
+  final VerificationCubit? cubit;
+
+  const VerificationScreen({super.key, this.cubit});
+
+  @override
+  Widget build(BuildContext context) {
+    if (cubit != null) {
+      return BlocProvider.value(
+        value: cubit!,
+        child: const _VerificationView(),
+      );
+    }
+    return BlocProvider(
+      create: (_) => VerificationCubit(),
+      child: const _VerificationView(),
+    );
+  }
+}
+
+class _VerificationView extends StatelessWidget {
+  const _VerificationView();
 
   @override
   Widget build(BuildContext context) {
@@ -15,361 +39,345 @@ class VerificationScreen extends StatelessWidget {
         backgroundColor: AppColors.surfaceSoft,
         appBar: AppBar(
           backgroundColor: AppColors.surfaceDefault,
-          elevation: 0,
+          elevation: 0.5,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.textPrimary, size: 20),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.profile);
+              }
+            },
+          ),
+          centerTitle: true,
           title: const Text(
-            'حالة التوثيق والمستندات',
+            'حالة التحقق والتوثيق',
             style: TextStyle(
+              fontFamily: 'Cairo',
               fontSize: 18,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
           ),
-          centerTitle: true,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_forward_ios_rounded, size: 20),
-            onPressed: () => context.pop(),
-          ),
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s16,
-              vertical: AppSpacing.s12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Verified Hero Status Card (Figma Node 21:4055)
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.s20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF1E1B4B), // Deep Indigo Dark
-                        AppColors.brandIndigo,
-                      ],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                    ),
-                    borderRadius: AppRadius.radiusXl,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.brandIndigo.withValues(alpha: 0.25),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Shield / Check Avatar (Node 21:4067)
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.success,
-                            width: 2,
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.verified_rounded,
-                            color: AppColors.success,
-                            size: 32,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: AppSpacing.s12),
-
-                      // Headline (Node 21:4057)
-                      const Text(
-                        'حساب كابتن موثق ومعتمد',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      // Subtitle (Node 21:4060)
-                      Text(
-                        'تم فحص جميع أوراقك الثبوتية بنجاح ومطابقتها لمعايير الأمان الرسمية في سِكّة.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.8),
-                          height: 1.45,
-                        ),
-                      ),
-
-                      const SizedBox(height: AppSpacing.s16),
-
-                      // Captain Identity Mini Profile Pill (Node 21:4076)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: AppRadius.radiusFull,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.shield_rounded,
-                                size: 14, color: AppColors.accentYellow),
-                            SizedBox(width: 6),
-                            Text(
-                              'توثيق أمني كامل • مستوى ٣ (موثوق)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+        body: BlocConsumer<VerificationCubit, VerificationState>(
+          listener: (context, state) {
+            if (state.message != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(state.message!, style: const TextStyle(fontFamily: 'Cairo')),
+                  backgroundColor: AppColors.brandIndigo,
                 ),
+              );
+            }
+          },
+          builder: (context, state) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Verified Hero Status Card
+                  _buildVerifiedHeroCard(state),
 
-                const SizedBox(height: AppSpacing.s20),
+                  const SizedBox(height: 14),
 
-                // Multi-State Verification Matrix Header (Node 21:4092)
-                const Text(
-                  'المستندات التي تم فحصها واعتمادها',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s12),
+                  // 2. Captain Identity Mini Profile Pill
+                  _buildCaptainIdentityPill(state),
 
-                // Documents Matrix Cards (Node 21:4101)
-                // 1. National ID (Node 21:4102)
-                _buildDocumentCard(
-                  icon: Icons.badge_rounded,
-                  title: 'بطاقة الرقم القومي المصرية',
-                  subtitle: 'الوجه الأمامي والخلفي • مطابقة رقمية',
-                  statusText: 'تم التحقق بنجاح ✅',
-                  expiryText: 'سارية المفعول',
-                  isVerified: true,
-                ),
+                  const SizedBox(height: 16),
 
-                const SizedBox(height: AppSpacing.s10),
+                  // 3. Multi-State Verification Documents Matrix
+                  _buildDocumentsMatrix(context, state),
 
-                // 2. Personal Driving License (Node 21:4116)
-                _buildDocumentCard(
-                  icon: Icons.credit_card_rounded,
-                  title: 'رخصة القيادة الشخصية (المرور)',
-                  subtitle: 'درجة خاصة / ثالثة سارية',
-                  statusText: 'معتمدة ومطابقة ✅',
-                  expiryText: 'سارية حتى أغسطس ٢٠٢٧',
-                  isVerified: true,
-                ),
+                  const SizedBox(height: 16),
 
-                const SizedBox(height: AppSpacing.s10),
+                  // 4. Platform Security & Legal Commitment
+                  _buildSecurityGuaranteeCard(),
 
-                // 3. Vehicle Registration (Node 21:4130)
-                _buildDocumentCard(
-                  icon: Icons.directions_car_rounded,
-                  title: 'رخصة تسيير المركبة (السيارة)',
-                  subtitle: 'مطابقة لبيانات لوحة س ق د ٦ ٩ ٤',
-                  statusText: 'معتمدة ومطابقة ✅',
-                  expiryText: 'سارية حتى ديسمبر ٢٠٢٥',
-                  isVerified: true,
-                ),
-
-                const SizedBox(height: AppSpacing.s10),
-
-                // 4. Vehicle Technical Inspection (Node 21:4144)
-                _buildDocumentCard(
-                  icon: Icons.fact_check_rounded,
-                  title: 'الفحص الفني الدوري والبيئة',
-                  subtitle: 'فحص دوري للمحرك والمكابح والأمان',
-                  statusText: 'سارٍ ومكتمل ✅',
-                  expiryText: 'سارٍ حتى نهاية العام',
-                  isVerified: true,
-                ),
-
-                const SizedBox(height: AppSpacing.s16),
-
-                // Trust & Safety Commute Insight Card (Node 21:4159)
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.s14),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceIndigoTintLight,
-                    borderRadius: AppRadius.radiusMd,
-                    border: Border.all(
-                      color: AppColors.brandIndigo.withValues(alpha: 0.15),
-                    ),
-                  ),
-                  child: Row(
-                    children: const [
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        color: AppColors.brandIndigo,
-                        size: 22,
-                      ),
-                      SizedBox(width: AppSpacing.s10),
-                      Expanded(
-                        child: Text(
-                          'تشفير بياناتك: جميع صور مستنداتك ورخصك مخزنة بأعلى معايير التشفير والخصوصية ولا يطلع عليها الركاب إطلاقاً.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.brandIndigoDeep,
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.s20),
-
-                // Actions Cluster (Figma Node 21:4171)
-                // Outline Button: Update Expiring Documents (Node 21:4172)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.file_upload_outlined, size: 18),
-                  label: const Text('تحديث أو تعديل أي مستند'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.brandIndigo,
-                    side: const BorderSide(color: AppColors.brandIndigo),
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.radiusMd,
-                    ),
-                  ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('جميع مستنداتك الحالية سارية ومكتملة!'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: AppSpacing.s10),
-
-                // Direct Support Link (Node 21:4178)
-                TextButton.icon(
-                  icon: const Icon(Icons.support_agent_rounded, size: 18),
-                  label: const Text('تواصل مع فريق مراجعة التوثيق'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                  ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('فريق التوثيق متاح للمساعدة السريعة.'),
-                        duration: Duration(seconds: 1),
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: AppSpacing.s20),
-              ],
-            ),
-          ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildDocumentCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String statusText,
-    required String expiryText,
-    required bool isVerified,
-  }) {
+  // 1. Hero Card
+  Widget _buildVerifiedHeroCard(VerificationState state) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s14),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCFCE7),
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.success, width: 2),
+            ),
+            child: const Center(
+              child: Icon(Icons.verified_user_rounded, color: AppColors.success, size: 34),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'حساب الكابتن موثق ومعتمد بالكامل ✓',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF166534),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'تمت مراجعة ومطابقة كافة أوراقك الرسمية وهوية المركبة بنجاح بواسطة فريق التدقيق وأمان سِكّة.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              color: Color(0xFF15803D),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 2. Captain Identity Mini Pill
+  Widget _buildCaptainIdentityPill(VerificationState state) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceDefault,
-        borderRadius: AppRadius.radiusMd,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: isVerified
-                  ? AppColors.success.withValues(alpha: 0.1)
-                  : AppColors.surfaceMuted,
-              borderRadius: AppRadius.radiusMd,
-            ),
-            child: Icon(
-              icon,
-              color: isVerified ? AppColors.success : AppColors.brandIndigo,
-              size: 22,
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: AppColors.brandIndigoLight,
+            child: Text(
+              state.captainName.substring(0, 1),
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.brandIndigo,
+              ),
             ),
           ),
-          const SizedBox(width: AppSpacing.s12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Text(
+                  state.captainName,
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  'رقم قومي: ${state.nationalIdMasked}',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_circle_rounded, size: 14, color: AppColors.success),
+                SizedBox(width: 4),
+                Text(
+                  'نشط ومعتمد',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.success,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. Multi-State Documents Matrix
+  Widget _buildDocumentsMatrix(BuildContext context, VerificationState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'الأوراق والمستندات الرسمية المعتمدة',
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceDefault,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: state.documents.length,
+            separatorBuilder: (_, index) => const Divider(height: 1, indent: 56, color: AppColors.border),
+            itemBuilder: (context, index) {
+              final doc = state.documents[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                    ),
-                    Text(
-                      statusText,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                      child: const Icon(
+                        Icons.description_outlined,
+                        size: 20,
                         color: AppColors.success,
                       ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            doc.title,
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            doc.description,
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            doc.expiryDate,
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 10,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.remove_red_eye_outlined, size: 20, color: AppColors.brandIndigo),
+                      tooltip: 'معاينة المستند',
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'معاينة: ${doc.title} (مستند موثق ومطابق)',
+                              style: const TextStyle(fontFamily: 'Cairo'),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
-                const SizedBox(height: 2),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 4. Security Guarantee
+  Widget _buildSecurityGuaranteeCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline_rounded, color: AppColors.brandIndigo, size: 22),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textMuted,
+                  'أمان وخصوصية بياناتك أولويتنا',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceMuted,
-                    borderRadius: AppRadius.radiusXs,
-                  ),
-                  child: Text(
-                    expiryText,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                    ),
+                SizedBox(height: 2),
+                Text(
+                  'تخضع جميع صور بطاقاتك ورخصك لتشفير آمن ولا يتم مشاركتها أبداً مع أطراف ثالثة، وتستخدم فقط لأغراض التحقق النظامي داخل سِكّة.',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
                 ),
               ],

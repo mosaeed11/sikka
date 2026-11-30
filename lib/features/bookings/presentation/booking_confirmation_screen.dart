@@ -1,16 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../logic/booking_confirmation_cubit.dart';
-import '../logic/booking_confirmation_state.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../logic/request_cubit.dart';
+import '../logic/request_state.dart';
 
+/// Screen: Booking Confirmation & 10-Second Wait Status (تأكيد الحجز وانتظار رد الكابتن)
+/// Corresponds to Figma Node: `21:3847` & `21:5359`
 class BookingConfirmationScreen extends StatelessWidget {
-  const BookingConfirmationScreen({super.key});
+  final RequestState? initialRequest;
+
+  const BookingConfirmationScreen({
+    super.key,
+    this.initialRequest,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => BookingConfirmationCubit(),
+      create: (_) => RequestCubit(initialState: initialRequest),
       child: const _BookingConfirmationView(),
     );
   }
@@ -19,374 +30,587 @@ class BookingConfirmationScreen extends StatelessWidget {
 class _BookingConfirmationView extends StatelessWidget {
   const _BookingConfirmationView();
 
+  String _formatArabicNumber(int number) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return number.toString().split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        body: SafeArea(
-          child: BlocBuilder<BookingConfirmationCubit, BookingConfirmationState>(
-            builder: (context, state) {
-              final cubit = context.read<BookingConfirmationCubit>();
-
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
+        backgroundColor: AppColors.surfaceSoft,
+        appBar: AppBar(
+          backgroundColor: AppColors.surfaceDefault,
+          elevation: 0.5,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.textPrimary, size: 20),
+            onPressed: () => context.go(AppRoutes.passengerHome),
+          ),
+          centerTitle: true,
+          title: const Text(
+            'حالة طلب الحجز',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        body: BlocBuilder<RequestCubit, RequestState>(
+          builder: (context, state) {
+            return Column(
+              children: [
+                Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    physics: const BouncingScrollPhysics(),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildTopTabs(context, state, cubit),
-                        const SizedBox(height: 18),
-                        if (state.selectedTab == 2) ...[
-                          _buildCancellationHeaderCard(),
-                          const SizedBox(height: 16),
-                          _buildBookingDetailsCard(),
-                          const SizedBox(height: 16),
-                          _buildPolicyCard(state),
-                          const SizedBox(height: 20),
-                          _buildActionButtons(context, cubit),
-                        ] else if (state.selectedTab == 1) ...[
-                          _buildTimeoutCard(context, cubit),
-                        ] else ...[
-                          _buildNotesCard(context, cubit),
-                        ],
-                        const SizedBox(height: 20),
-                        _buildFooterBranding(),
+                        // 1. Mini OpenStreetMap Route View
+                        _buildMapHeader(state),
+
+                        // 2. 10-Second Countdown and Status Hero Widget
+                        _buildStatusHero(context, state),
+
                         const SizedBox(height: 12),
+
+                        // 3. Captain and Vehicle Card
+                        _buildCaptainCard(state),
+
+                        const SizedBox(height: 12),
+
+                        // 4. Trip Corridor and Fare Breakdown Card
+                        _buildTripDetailsCard(state),
+
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+
+                // 5. Bottom Interactive Action Bar
+                _buildBottomActionBar(context, state),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildTopTabs(
-    BuildContext context,
-    BookingConfirmationState state,
-    BookingConfirmationCubit cubit,
-  ) {
-    final tabs = [
-      {'title': 'ملاحظات الرحلة', 'index': 0},
-      {'title': 'انتهاء مهلة الطلب', 'index': 1},
-      {'title': 'تأكيد الإلغاء', 'index': 2},
-    ];
+  /// Interactive map header displaying pickup waypoint on OpenStreetMap
+  Widget _buildMapHeader(RequestState state) {
+    final pickupPoint = LatLng(state.pickupLat, state.pickupLng);
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF2F6),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: tabs.reversed.map((tab) {
-          final isSelected = state.selectedTab == tab['index'];
-          return Expanded(
-            child: InkWell(
-              onTap: () => cubit.changeTab(tab['index'] as int),
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  tab['title'] as String,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
-                  ),
-                ),
+    return SizedBox(
+      height: 180,
+      child: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: pickupPoint,
+              initialZoom: 15.0,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
               ),
             ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildCancellationHeaderCard() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 62,
-            height: 62,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFE4E6),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.highlight_off_rounded,
-              color: Color(0xFFE11D48),
-              size: 34,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'عايز تلغى الرحلة؟',
-            style: GoogleFonts.cairo(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'تقدر تحتفظ بمقعدك وتكمل مشوارك براحة وبأمان مع كابتن رحلتك.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(
-              fontSize: 13,
-              color: const Color(0xFF64748B),
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBookingDetailsCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'تفاصيل الحجز الحالي',
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF64748B),
-                ),
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.sikka.sikka',
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.access_time_rounded,
-                      size: 13,
-                      color: Color(0xFF4338CA),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'اليوم، ٠٨:٣٠ ص',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF4338CA),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: pickupPoint,
+                    width: 50,
+                    height: 50,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.brandIndigo.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: AppColors.brandIndigo,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.directions_car_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF1F5F9)),
+          // Route pill overlay
+          Positioned(
+            top: 12,
+            right: 16,
+            left: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceDefault.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(100),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.route_rounded, color: AppColors.brandIndigo, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${state.pickupTitle.split('(').first.trim()} ← ${state.dropoffTitle.split('(').first.trim()}',
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceIndigoTint,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      state.departureTime,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brandIndigo,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    const SizedBox(height: 4),
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF3B82F6),
-                        shape: BoxShape.circle,
-                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Hero Widget displaying the 10-second countdown or final response state
+  Widget _buildStatusHero(BuildContext context, RequestState state) {
+    if (state.isPending) {
+      final progress = state.secondsRemaining / 10.0;
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceDefault,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.surfaceIndigoTint),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.brandIndigo.withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            // Circular timer progress
+            SizedBox(
+              width: 90,
+              height: 90,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 8,
+                    backgroundColor: AppColors.surfaceMuted,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      state.secondsRemaining <= 3 ? AppColors.error : AppColors.brandIndigo,
                     ),
-                    Container(
-                      width: 2,
-                      height: 34,
-                      color: const Color(0xFFCBD5E1),
-                    ),
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF0F172A),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'نقطة الركوب',
-                        style: GoogleFonts.cairo(
+                        _formatArabicNumber(state.secondsRemaining),
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          color: state.secondsRemaining <= 3 ? AppColors.error : AppColors.brandIndigo,
+                          height: 1.1,
+                        ),
+                      ),
+                      const Text(
+                        'ثوانٍ',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
                           fontSize: 11,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                      Text(
-                        'المعادي (محطة مترو ثكنات المعادي)',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'الوصول',
-                        style: GoogleFonts.cairo(
-                          fontSize: 11,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                      Text(
-                        'التجمع الخامس (شارع التسعين الشمالى)',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: AppColors.textMuted,
+                          height: 1.0,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 16),
+            const Text(
+              'طلبك وصل للكابتن، في انتظار تأكيده...',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'وفقاً لنظام سِكّة، الكابتن ملزم بالرد خلال ١٠ ثوانٍ لضمان سرعة تحركك.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (state.isAccepted) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FDF4),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.success.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: const BoxDecoration(
+                color: AppColors.success,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check_rounded, color: Colors.white, size: 36),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'تم تأكيد حجزك بنجاح! 🎉',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF166534),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'الكابتن قبل طلبك والكرسي محجوز باسمك. انطلق لنقطة الالتقاء في الميعاد المحدد.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 13,
+                color: Color(0xFF15803D),
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (state.isRejected) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF2F2),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                color: AppColors.error,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close_rounded, color: Colors.white, size: 32),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'اعتذر الكابتن عن قبول الرحلة',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF991B1B),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'ربما اكتملت المقاعد أو تغير ميعاده. لا تقلق، هناك رحلات أخرى متطابقة مع سِكّتك!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: Color(0xFFB91C1C),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (state.isExpired) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                color: AppColors.warning,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.timer_off_outlined, color: Colors.white, size: 32),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'انتهت مهلة الـ ١٠ ثوانٍ دون رد',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF92400E),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'حفاظاً على وقتك، تم إلغاء الطلب تلقائياً لكي تختار رحلة أخرى متاحة فوراً.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // Cancelled
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.cancel_outlined, color: AppColors.textMuted, size: 48),
+            SizedBox(height: 12),
+            Text(
+              'تم إلغاء طلب الحجز',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  /// Captain profile and car details snapshot
+  Widget _buildCaptainCard(RequestState state) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
             children: [
-              const CircleAvatar(
-                radius: 20,
-                backgroundColor: Color(0xFFE0E7FF),
-                child: Text(
-                  'أ',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF4338CA),
-                  ),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceIndigoTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Center(
+                  child: Icon(Icons.person_outline_rounded, color: AppColors.brandIndigo, size: 28),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'كابتن أحمد محمود',
-                          style: GoogleFonts.cairo(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.verified,
-                          size: 15,
-                          color: Color(0xFF16A34A),
-                        ),
-                      ],
-                    ),
                     Text(
-                      'نيسان صني • رمادي ميتالك',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        color: const Color(0xFF64748B),
+                      state.captainName,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.star_rounded, color: AppColors.accentYellow, size: 16),
+                          const SizedBox(width: 4),
+                          Text(
+                            state.captainRating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '• كابتن معتمد',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 12,
+                              color: AppColors.brandIndigo.withValues(alpha: 0.8),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 14,
-                      color: Color(0xFFF59E0B),
+              if (state.isAccepted)
+                IconButton(
+                  onPressed: () {},
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceIndigoTint,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    const SizedBox(width: 3),
-                    Text(
-                      '4.9',
-                      style: GoogleFonts.cairo(
+                    child: const Icon(Icons.phone_rounded, color: AppColors.brandIndigo, size: 20),
+                  ),
+                ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(color: AppColors.border, height: 1),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'السيارة والموديل',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
                         fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                        color: AppColors.textMuted,
                       ),
                     ),
+                    Text(
+                      '${state.carModel} (${state.carColor})',
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Text(
+                  state.carPlate,
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                    color: AppColors.nightPrimary,
+                  ),
                 ),
               ),
             ],
@@ -396,431 +620,248 @@ class _BookingConfirmationView extends StatelessWidget {
     );
   }
 
-  Widget _buildPolicyCard(BookingConfirmationState state) {
+  /// Trip Route & Fare summary card
+  Widget _buildTripDetailsCard(RequestState state) {
     return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEDE9FE)),
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                size: 20,
-                color: Color(0xFF4338CA),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'قاعدة الإلغاء ونقاط التقييم في سِكّة',
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          RichText(
-            text: TextSpan(
-              style: GoogleFonts.cairo(
-                fontSize: 12,
-                color: const Color(0xFF475569),
-                height: 1.5,
-              ),
-              children: [
-                const TextSpan(text: 'بعد أول '),
-                TextSpan(
-                  text: '٥ رحلات ملغية',
-                  style: GoogleFonts.cairo(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                const TextSpan(text: ' كل رحلتين إضافيتين بتخصم '),
-                TextSpan(
-                  text: '٠.١',
-                  style: GoogleFonts.cairo(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFFE11D48),
-                  ),
-                ),
-                const TextSpan(text: ' من تقييمك العام في التطبيق.'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'سجل الإلغاءات المستهلكة',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                    Text(
-                      '${state.usedCancellations} من ${state.maxFreeCancellations} رحلات مجانية',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: state.usedCancellations / state.maxFreeCancellations,
-                    backgroundColor: const Color(0xFFE2E8F0),
-                    valueColor: const AlwaysStoppedAnimation(Color(0xFF4338CA)),
-                    minHeight: 7,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle_outline_rounded,
-                          size: 15,
-                          color: Color(0xFF16A34A),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'الإلغاء الحالي مش هيأثر على حسابك',
-                          style: GoogleFonts.cairo(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF16A34A),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'تقييمك الحالي: ٤.٩ ★',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          const Text(
+            'تفاصيل الرحلة والمسار',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
+          // Route Waypoints
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.shield_outlined,
-                size: 16,
-                color: Color(0xFF64748B),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'بدون أي غرامات أو رسوم مالية مفاجئة. نظام سِكّة مبني على الثقة المتبادلة.',
-                  style: GoogleFonts.cairo(
-                    fontSize: 11,
-                    color: const Color(0xFF64748B),
-                    height: 1.4,
+              Column(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: AppColors.brandIndigo,
+                      shape: BoxShape.circle,
+                    ),
                   ),
+                  Container(
+                    width: 2,
+                    height: 36,
+                    color: AppColors.surfaceIndigoTint,
+                  ),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: AppColors.error,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.pickupTitle,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      state.dropoffTitle,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons(
-    BuildContext context,
-    BookingConfirmationCubit cubit,
-  ) {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: () => cubit.keepTrip(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4338CA),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.directions_car_filled_outlined,
-                  size: 19,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'الاحتفاظ بالرحلة ومتابعة المشوار',
-                  style: GoogleFonts.cairo(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(color: AppColors.border, height: 1),
           ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: () => cubit.confirmCancellation(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFFE4E6),
-              foregroundColor: const Color(0xFFDC2626),
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.close_rounded,
-                  size: 19,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'تأكيد إلغاء الرحلة',
-                  style: GoogleFonts.cairo(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTimeoutCard(
-    BuildContext context,
-    BookingConfirmationCubit cubit,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 62,
-            height: 62,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFEF3C7),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.timer_off_outlined,
-              color: Color(0xFFD97706),
-              size: 32,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'انتهت مهلة انتظار الكابتن',
-            style: GoogleFonts.cairo(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'لم يتم الرد على طلبك خلال المهلة المحددة. يمكنك إعادة المحاولة أو البحث عن رحلة بديلة.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: () => cubit.retryBooking(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4338CA),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'إعادة إرسال الطلب',
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNotesCard(
-    BuildContext context,
-    BookingConfirmationCubit cubit,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(
-                Icons.sticky_note_2_outlined,
-                color: Color(0xFF4338CA),
-                size: 20,
+              Expanded(
+                child: Text(
+                  'المقاعد المطلوبة: ${state.seatsBooked}',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
               Text(
-                'ملاحظات وتعليمات المشوار المشترك',
-                style: GoogleFonts.cairo(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
+                'إجمالي الأجرة: ${state.totalFare.round()} ج.م',
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.brandIndigo,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          _noteItem('التواجد في نقطة الركوب قبل الموعد بـ ٥ دقائق لضمان انطلاق الرحلة في وقتها.'),
-          const SizedBox(height: 10),
-          _noteItem('الالتزام بالمقعد المحدد وعدم اصطحاب حقائب كبيرة تعيق باقي الركاب.'),
-          const SizedBox(height: 10),
-          _noteItem('الدفع يتم بالوسيلة المحددة مسبقاً (كاش أو محفظة سِكّة الإلكترونية).'),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton(
-              onPressed: () => cubit.contactSupport(context),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'تواصل مع الدعم الفني',
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4338CA),
-                ),
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _noteItem(String text) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Icon(
-            Icons.circle,
-            size: 6,
-            color: Color(0xFF4338CA),
+  /// Sticky Bottom Action Bar with responsive actions based on state
+  Widget _buildBottomActionBar(BuildContext context, RequestState state) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDefault,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: GoogleFonts.cairo(
-              fontSize: 12,
-              color: const Color(0xFF475569),
-              height: 1.5,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFooterBranding() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE0E7FF),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            'SIKKA',
-            style: GoogleFonts.inter(
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF4338CA),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '• نفس السِكّة، نروح سوا • رحلات يومية آمنة في القاهرة والجيزة',
-          style: GoogleFonts.cairo(
-            fontSize: 11,
-            color: const Color(0xFF94A3B8),
-          ),
-        ),
-      ],
+        ],
+      ),
+      child: SafeArea(
+        child: state.isPending
+            ? OutlinedButton(
+                onPressed: () => context.read<RequestCubit>().cancelBooking(),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: AppColors.error),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text(
+                  'إلغاء طلب الحجز',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.error,
+                  ),
+                ),
+              )
+            : state.isAccepted
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => context.go(AppRoutes.activeRide),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.directions_car_rounded, color: Colors.white, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'متابعة الرحلة الحالية الآن',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => context.go(AppRoutes.passengerHome),
+                        child: const Text(
+                          'العودة للرئيسية',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => context.go(AppRoutes.matchingResults),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.brandIndigo,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.search_rounded, color: Colors.white, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'دور على رحلة تانية في سكتك',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => context.go(AppRoutes.passengerHome),
+                        child: const Text(
+                          'العودة للرئيسية',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+      ),
     );
   }
 }

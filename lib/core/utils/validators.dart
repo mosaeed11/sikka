@@ -134,4 +134,42 @@ class Validators {
     }
     return strength.clamp(0.0, 1.0);
   }
+
+  /// Validates that pickup and dropoff locations are not identical
+  static bool areEndpointsDifferent(String? pickup, String? dropoff) {
+    if (pickup == null || dropoff == null) return false;
+    final p = pickup.trim().toLowerCase();
+    final d = dropoff.trim().toLowerCase();
+    return p.isNotEmpty && d.isNotEmpty && p != d;
+  }
+
+  static String? validateEndpoints(String? pickup, String? dropoff) {
+    if (pickup == null || pickup.trim().isEmpty) {
+      return 'يرجى تحديد نقطة الانطلاق';
+    }
+    if (dropoff == null || dropoff.trim().isEmpty) {
+      return 'يرجى تحديد نقطة الوصول';
+    }
+    if (!areEndpointsDifferent(pickup, dropoff)) {
+      return 'نقطة الانطلاق ونقطة الوصول لا يمكن أن تكونا نفس المكان';
+    }
+    return null;
+  }
+
+  /// Validates available seats (1 to 4)
+  static bool isValidSeatCount(int seats) => seats >= 1 && seats <= 4;
+
+  static String? validateSeatCount(int seats) {
+    if (seats < 1) return 'يجب تحديد مقعد واحد على الأقل';
+    if (seats > 4) return 'الحد الأقصى للمقاعد المتاحة هو ٤ مقاعد';
+    return null;
+  }
+
+  /// Validates fare amount (> 0)
+  static bool isValidFare(int fare) => fare > 0;
+
+  static String? validateFare(int fare) {
+    if (fare <= 0) return 'يجب أن تكون الأجرة أكبر من صفر ج.م';
+    return null;
+  }
 }

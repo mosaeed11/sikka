@@ -10,18 +10,26 @@ import '../../features/auth/presentation/otp_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/vehicle_documents_screen.dart';
-import '../../features/captain/presentation/suspended_account_screen.dart';
-import '../../features/captain/presentation/vehicle_screen.dart';
-import '../../features/captain/presentation/verification_screen.dart';
-import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/rides/presentation/home_screen.dart';
+import '../../features/rides/presentation/request_ride_screen.dart';
+import '../../features/rides/presentation/matching_results_screen.dart';
+import '../../features/rides/presentation/ride_details_screen.dart';
+import '../../features/rides/presentation/create_ride_screen.dart';
+import '../../features/captain/presentation/captain_home_screen.dart';
+import '../../features/captain/presentation/ride_requests_screen.dart';
+import '../../features/captain/presentation/captain_earnings_screen.dart';
+import '../../features/bookings/presentation/booking_confirmation_screen.dart';
+import '../../features/bookings/logic/request_state.dart';
+import '../../features/rides/presentation/active_ride_screen.dart';
+import '../../features/rides/data/ride_model.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/settings_screen.dart';
-import '../../features/wallet/logic/payment_ui_state.dart';
-import '../../features/wallet/presentation/earnings_screen.dart';
-import '../../features/wallet/presentation/payment_confirmation_screen.dart';
-import '../../features/wallet/presentation/payment_method_screen.dart';
-import '../../features/wallet/presentation/ride_receipt_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
+import '../../features/ratings/presentation/rate_screen.dart';
+import '../../features/captain/presentation/vehicle_screen.dart';
+import '../../features/captain/presentation/verification_screen.dart';
+import '../../features/rides/presentation/my_rides_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -33,17 +41,24 @@ class AppRoutes {
   static const String captainIntro = '/captain-intro';
   static const String otp = '/otp';
   static const String forgotPassword = '/forgot-password';
-  static const String paymentMethod = '/payment-method';
-  static const String paymentConfirmation = '/payment-confirmation';
-  static const String rideReceipt = '/ride-receipt';
-  static const String earningsDetails = '/earnings-details';
-  static const String suspendedAccount = '/suspended-account';
-  static const String vehicle = '/vehicle';
-  static const String verification = '/verification';
-  static const String notifications = '/notifications';
-  static const String settings = '/settings';
+  static const String passengerHome = '/passenger-home';
+  static const String requestRide = '/request-ride';
+  static const String matchingResults = '/matching-results';
+  static const String rideDetails = '/ride-details';
+  static const String bookingConfirmation = '/booking-confirmation';
+  static const String captainHome = '/captain-home';
+  static const String createRide = '/create-ride';
+  static const String rideRequests = '/ride-requests';
+  static const String captainEarnings = '/captain-earnings';
+  static const String activeRide = '/active-ride';
   static const String profile = '/profile';
+  static const String settings = '/settings';
+  static const String notifications = '/notifications';
   static const String wallet = '/wallet';
+  static const String rateRide = '/rate-ride';
+  static const String captainVehicle = '/captain-vehicle';
+  static const String captainVerification = '/captain-verification';
+  static const String myRides = '/my-rides';
 }
 
 class AppRouter {
@@ -95,66 +110,104 @@ class AppRouter {
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
       ),
-
-
-
-      // Payment Flow Routes
       GoRoute(
-        path: AppRoutes.paymentMethod,
-        builder: (context, state) => const PaymentMethodScreen(),
+        path: AppRoutes.passengerHome,
+        builder: (context, state) => const HomeScreen(),
       ),
       GoRoute(
-        path: AppRoutes.paymentConfirmation,
+        path: AppRoutes.requestRide,
         builder: (context, state) {
-          final method =
-              state.extra as PaymentMethodType? ?? PaymentMethodType.cash;
-          return PaymentConfirmationScreen(initialMethod: method);
+          final extraMap = state.extra as Map<String, dynamic>?;
+          final pickup = extraMap?['pickup'] as String?;
+          final dropoff = extraMap?['dropoff'] as String?;
+          return RequestRideScreen(
+            initialPickup: pickup,
+            initialDropoff: dropoff,
+          );
         },
       ),
       GoRoute(
-        path: AppRoutes.rideReceipt,
+        path: AppRoutes.matchingResults,
         builder: (context, state) {
-          final data = state.extra as PaymentUiState?;
-          return RideReceiptScreen(initialData: data);
+          final extraMap = state.extra as Map<String, dynamic>?;
+          final pickup = extraMap?['pickup'] as String?;
+          final dropoff = extraMap?['dropoff'] as String?;
+          final seats = extraMap?['seats'] as int? ?? 1;
+          return MatchingResultsScreen(
+            initialPickup: pickup,
+            initialDropoff: dropoff,
+            seats: seats,
+          );
         },
       ),
-
-      // Captain Finance & Earnings Routes
       GoRoute(
-        path: AppRoutes.wallet,
-        builder: (context, state) => const WalletScreen(showAppBar: true),
+        path: AppRoutes.rideDetails,
+        builder: (context, state) => const RideDetailsScreen(),
       ),
       GoRoute(
-        path: AppRoutes.earningsDetails,
-        builder: (context, state) => const EarningsScreen(),
+        path: AppRoutes.bookingConfirmation,
+        builder: (context, state) {
+          final requestState = state.extra as RequestState?;
+          return BookingConfirmationScreen(initialRequest: requestState);
+        },
       ),
       GoRoute(
-        path: AppRoutes.suspendedAccount,
-        builder: (context, state) => const SuspendedAccountScreen(),
+        path: AppRoutes.captainHome,
+        builder: (context, state) => const CaptainHomeScreen(),
       ),
-
-      // Profile & Role Routes
+      GoRoute(
+        path: AppRoutes.createRide,
+        builder: (context, state) => const CreateRideScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rideRequests,
+        builder: (context, state) => const RideRequestsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.captainEarnings,
+        builder: (context, state) => const CaptainEarningsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.activeRide,
+        builder: (context, state) {
+          final ride = state.extra as RideModel?;
+          return ActiveRideScreen(initialRide: ride);
+        },
+      ),
       GoRoute(
         path: AppRoutes.profile,
-        builder: (context, state) => const ProfileScreen(showAppBar: true),
+        builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
-        path: AppRoutes.vehicle,
-        builder: (context, state) => const VehicleScreen(),
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.verification,
-        builder: (context, state) => const VerificationScreen(),
-      ),
-
-      // Notifications & Settings Routes
       GoRoute(
         path: AppRoutes.notifications,
         builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
-        path: AppRoutes.settings,
-        builder: (context, state) => const SettingsScreen(),
+        path: AppRoutes.wallet,
+        builder: (context, state) => const WalletScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rateRide,
+        builder: (context, state) {
+          final ride = state.extra as RideModel?;
+          return RateScreen(ride: ride);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.captainVehicle,
+        builder: (context, state) => const VehicleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.captainVerification,
+        builder: (context, state) => const VerificationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.myRides,
+        builder: (context, state) => const MyRidesScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/utils/validators.dart';
+import 'auth_cubit.dart';
 import 'register_ui_state.dart';
 
 class RegisterUiCubit extends Cubit<RegisterUiState> {
@@ -180,8 +181,14 @@ class RegisterUiCubit extends Cubit<RegisterUiState> {
 
     emit(state.copyWith(isLoading: true, clearErrors: true));
 
-    // Simulated short local validation delay
-    await Future.delayed(const Duration(milliseconds: 600));
+    try {
+      await AuthCubit().register(
+        fullName: state.fullName.trim(),
+        phone: state.phone.trim(),
+        password: state.password,
+        role: state.role.name,
+      );
+    } catch (_) {}
 
     emit(state.copyWith(
       isLoading: false,

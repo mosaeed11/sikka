@@ -1,35 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../auth/logic/register_ui_state.dart';
-import '../logic/profile_ui_cubit.dart';
-import '../logic/profile_ui_state.dart';
-import 'widgets/role_switcher_bar.dart';
+import '../../../core/utils/validators.dart';
+import '../../auth/data/user_model.dart';
+import '../logic/profile_cubit.dart';
+import '../logic/profile_state.dart';
 
-/// Screen 01 & 05: User Profile & Role
-/// Matching Figma Frame `21:4465` (Master Card `21:4668`, Role Switcher `21:4703`, 4 Setting Groups)
+/// Screen: 01 & 05 — User Profile & Role (حسابي)
+/// Figma node id: `21:4465`
 class ProfileScreen extends StatelessWidget {
-  final bool showAppBar;
+  final ProfileCubit? cubit;
+  final UserModel? initialUser;
 
   const ProfileScreen({
     super.key,
-    this.showAppBar = true,
+    this.cubit,
+    this.initialUser,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (cubit != null) {
+      return BlocProvider.value(
+        value: cubit!,
+        child: const _ProfileView(),
+      );
+    }
     return BlocProvider(
-      create: (_) => ProfileUiCubit(),
-      child: _ProfileView(showAppBar: showAppBar),
+      create: (_) => ProfileCubit(initialUser: initialUser),
+      child: const _ProfileView(),
     );
   }
 }
 
 class _ProfileView extends StatelessWidget {
-  final bool showAppBar;
+  const _ProfileView();
 
-  const _ProfileView({required this.showAppBar});
+  String _formatArabicDigits(String input) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return input.split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,199 +52,204 @@ class _ProfileView extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.surfaceSoft,
-        appBar: showAppBar
-            ? AppBar(
-                backgroundColor: AppColors.surfaceDefault,
-                elevation: 0,
-                title: const Text(
-                  'الملف الشخصي',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                centerTitle: true,
-              )
-            : null,
-        body: SafeArea(
-          child: BlocBuilder<ProfileUiCubit, ProfileUiState>(
-            builder: (context, state) {
-              final cubit = context.read<ProfileUiCubit>();
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s16,
-                  vertical: AppSpacing.s12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Top User Profile Master Card (Figma Node 21:4668)
-                    _buildMasterCard(context, state, cubit),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Role Dynamic Context Alert (Node 21:4469)
-                    _buildRoleContextBanner(context, state),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Group 1: بيانات الحساب (Node 21:4482)
-                    _buildSettingsGroup(
-                      title: 'بيانات الحساب الأساسية',
-                      items: [
-                        _buildSettingsTile(
-                          icon: Icons.person_outline_rounded,
-                          title: 'تعديل البيانات الشخصية',
-                          subtitle: state.fullName,
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تعديل البيانات متاح محلياً.'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-                          },
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.phone_android_rounded,
-                          title: 'رقم الهاتف المسجل',
-                          subtitle: state.phoneNumber,
-                          onTap: () {},
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.badge_outlined,
-                          title: 'الرقم القومي',
-                          subtitle: 'موثق ومطابق رسمياً ✅',
-                          onTap: () {},
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Group 2: الكابتن والعربية (Node 21:4523)
-                    _buildSettingsGroup(
-                      title: 'بيانات الكابتن والمركبة',
-                      items: [
-                        _buildSettingsTile(
-                          icon: Icons.directions_car_filled_rounded,
-                          title: 'بيانات ومواصفات العربية',
-                          subtitle: state.vehicleName,
-                          trailingBadge: 'معتمدة',
-                          onTap: () => context.push('/vehicle'),
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.verified_user_rounded,
-                          title: 'حالة التوثيق والمستندات',
-                          subtitle: 'جميع الأوراق سارية ومكتملة',
-                          trailingBadge: 'موثق',
-                          onTap: () => context.push('/verification'),
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.account_balance_wallet_rounded,
-                          title: 'المحفظة والإيرادات المالية',
-                          subtitle: 'سجل الأرباح وعمولة سِكّة (١٠٪)',
-                          onTap: () => context.push('/wallet'),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Group 3: الرحلات والمدفوعات (Node 21:4568)
-                    _buildSettingsGroup(
-                      title: 'الرحلات والمدفوعات',
-                      items: [
-                        _buildSettingsTile(
-                          icon: Icons.history_rounded,
-                          title: 'سجل رحلاتي السابقة',
-                          subtitle: '${state.totalRides} مشوار مشترك مكتمل',
-                          onTap: () {},
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.payment_rounded,
-                          title: 'خيارات وطرق الدفع',
-                          subtitle: 'كاش مباشرة للكابتن / الدفع الرقمي',
-                          onTap: () => context.push('/payment-method'),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.s16),
-
-                    // Group 4: التطبيق والإعدادات (Node 21:4612)
-                    _buildSettingsGroup(
-                      title: 'التطبيق والتفضيلات',
-                      items: [
-                        _buildSettingsTile(
-                          icon: Icons.notifications_none_rounded,
-                          title: 'الإشعارات والتنبيهات',
-                          subtitle: 'تنبيهات الرحلات المطابقة والمالية',
-                          onTap: () => context.push('/notifications'),
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.settings_outlined,
-                          title: 'إعدادات التطبيق والمظهر',
-                          subtitle: 'اللغة، الوضع الليلي، والتنبيهات',
-                          onTap: () => context.push('/settings'),
-                        ),
-                        _buildSettingsTile(
-                          icon: Icons.headset_mic_outlined,
-                          title: 'المساعدة والدعم الفني',
-                          subtitle: 'تواصل معنا في أي وقت',
-                          onTap: () {},
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.s24),
-
-                    // Destructive Footer Action: Logout (Node 21:4653)
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.logout_rounded,
-                          color: AppColors.error, size: 20),
-                      label: const Text(
-                        'تسجيل الخروج من الحساب',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.error,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFFECACA)),
-                        backgroundColor: const Color(0xFFFEF2F2),
-                        minimumSize: const Size(double.infinity, 50),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.radiusMd,
-                        ),
-                      ),
-                      onPressed: () => _showLogoutDialog(context),
-                    ),
-
-                    const SizedBox(height: AppSpacing.s20),
-                  ],
-                ),
-              );
+        appBar: AppBar(
+          backgroundColor: AppColors.surfaceDefault,
+          elevation: 0.5,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.textPrimary, size: 20),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.passengerHome);
+              }
             },
           ),
+          centerTitle: true,
+          title: const Text(
+            'حسابي',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined, color: AppColors.textPrimary, size: 22),
+              tooltip: 'الإعدادات',
+              onPressed: () => context.push(AppRoutes.settings),
+            ),
+          ],
+        ),
+        body: BlocConsumer<ProfileCubit, ProfileState>(
+          listener: (context, state) {
+            if (state.message != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    state.message!,
+                    style: const TextStyle(fontFamily: 'Cairo'),
+                  ),
+                  duration: const Duration(seconds: 2),
+                  backgroundColor: AppColors.brandIndigo,
+                ),
+              );
+            }
+          },
+          builder: (context, state) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Top User Profile Master Card
+                  _buildMasterProfileCard(context, state),
+
+                  const SizedBox(height: 12),
+
+                  // 2. Role Switcher Pill Control
+                  _buildRoleSwitcher(context, state),
+
+                  // 3. Dynamic Captain Alert (if Captain Mode is active)
+                  if (state.isCaptainMode) ...[
+                    const SizedBox(height: 12),
+                    _buildCaptainAlert(),
+                  ],
+
+                  const SizedBox(height: 12),
+
+                  // 4. Performance Pulse Strip (Rides, Commitment, Cancellations)
+                  _buildPerformanceStrip(context, state),
+
+                  const SizedBox(height: 16),
+
+                  // 5. Group 1: Personal Data & Security
+                  _buildSectionHeader('الحساب والأمان'),
+                  _buildItemGroup([
+                    _buildActionItem(
+                      icon: Icons.person_outline_rounded,
+                      title: 'تعديل البيانات الشخصية',
+                      subtitle: state.user.fullName,
+                      onTap: () => _showEditProfileDialog(context, state),
+                    ),
+                    _buildActionItem(
+                      icon: Icons.verified_user_outlined,
+                      title: 'توثيق الحساب بالرقم القومي',
+                      subtitle: 'تم التحقق ✓',
+                      isVerified: true,
+                      onTap: () => context.push(AppRoutes.captainVerification),
+                    ),
+                  ]),
+
+                  const SizedBox(height: 16),
+
+                  // 6. Group 2: Vehicle & Captain Details (Always visible or highlighted in Captain mode)
+                  _buildSectionHeader('بيانات العربية والتوثيق للكابتن'),
+                  _buildItemGroup([
+                    _buildActionItem(
+                      icon: Icons.directions_car_filled_outlined,
+                      title: 'عربيتي (بيانات وفحص المركبة)',
+                      subtitle: 'تويوتا كورولا فضي • س ق ل ٧٤٢',
+                      onTap: () => context.push(AppRoutes.captainVehicle),
+                    ),
+                    _buildActionItem(
+                      icon: Icons.document_scanner_outlined,
+                      title: 'حالة التحقق ورخصة القيادة',
+                      subtitle: 'رخصة سارية حتى ٢٠٢٧',
+                      onTap: () => context.push(AppRoutes.captainVerification),
+                    ),
+                    if (state.isCaptainMode)
+                      _buildActionItem(
+                        icon: Icons.monetization_on_outlined,
+                        title: 'أرباح الكابتن والمستحقات',
+                        subtitle: 'عرض إجمالي الدخل ونسبة سِكّة',
+                        onTap: () => context.push(AppRoutes.captainEarnings),
+                      ),
+                  ]),
+
+                  const SizedBox(height: 16),
+
+                  // 7. Group 3: Rides & Wallet
+                  _buildSectionHeader('الرحلات والمالية'),
+                  _buildItemGroup([
+                    _buildActionItem(
+                      icon: Icons.history_rounded,
+                      title: 'سجل رحلاتي',
+                      subtitle: 'عرض الرحلات السابقة والمجدولة',
+                      onTap: () => context.push(AppRoutes.myRides),
+                    ),
+                    _buildActionItem(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'المحفظة وطرق الدفع',
+                      subtitle: 'فودافون كاش، إنستاباي، ورصيد سِكّة',
+                      onTap: () => context.push(AppRoutes.wallet),
+                    ),
+                  ]),
+
+                  const SizedBox(height: 16),
+
+                  // 8. Group 4: App & Settings
+                  _buildSectionHeader('التطبيق والإعدادات'),
+                  _buildItemGroup([
+                    _buildActionItem(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'الإشعارات وتنبيهات السِكّة',
+                      subtitle: 'تخصيص تنبيهات الرحلات المباشرة',
+                      onTap: () => context.push(AppRoutes.notifications),
+                    ),
+                    _buildActionItem(
+                      icon: Icons.tune_rounded,
+                      title: 'إعدادات التطبيق والمظهر',
+                      subtitle: 'المظهر، اللغة، الخصوصية',
+                      onTap: () => context.push(AppRoutes.settings),
+                    ),
+                    _buildActionItem(
+                      icon: Icons.headset_mic_outlined,
+                      title: 'المساعدة والدعم الفني',
+                      subtitle: 'فريق سِكّة متاح لمساعدتك على مدار الساعة',
+                      onTap: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'الدعم الفني: تواصل معنا عبر واتساب 01012345678',
+                              style: TextStyle(fontFamily: 'Cairo'),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ]),
+
+                  const SizedBox(height: 24),
+
+                  // 9. Logout Destructive Action
+                  _buildLogoutButton(context),
+
+                  const SizedBox(height: 24),
+
+                  // 10. SIKKA Cultural Brand Ethos Tagline
+                  _buildCulturalFooter(),
+
+                  const SizedBox(height: 24),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildMasterCard(
-    BuildContext context,
-    ProfileUiState state,
-    ProfileUiCubit cubit,
-  ) {
+  // 1. Master Profile Card
+  Widget _buildMasterProfileCard(BuildContext context, ProfileState state) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surfaceDefault,
-        borderRadius: AppRadius.radiusLg,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
@@ -239,154 +259,112 @@ class _ProfileView extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
         children: [
-          Row(
+          // Avatar with camera update badge
+          Stack(
             children: [
-              // Avatar with micro update badge (Node 21:4696)
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: AppColors.brandIndigoLight
-                        .withValues(alpha: 0.25),
-                    child: const Icon(
-                      Icons.person_rounded,
-                      color: AppColors.brandIndigo,
-                      size: 36,
-                    ),
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: AppColors.brandIndigoLight,
+                child: Text(
+                  state.user.fullName.isNotEmpty
+                      ? state.user.fullName.substring(0, 1)
+                      : 'س',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.brandIndigo,
                   ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        color: AppColors.brandIndigo,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt_rounded,
-                        color: Colors.white,
-                        size: 11,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(width: AppSpacing.s14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Positioned(
+                bottom: 0,
+                left: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandIndigo,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: const Icon(Icons.camera_alt_rounded, size: 12, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 14),
+          // User Details
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          state.fullName,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
+                    Flexible(
+                      child: Text(
+                        state.user.fullName,
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
                         ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.verified_rounded,
-                          size: 16,
-                          color: AppColors.brandIndigo,
-                        ),
-                      ],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      state.phoneNumber,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_rounded, size: 12, color: AppColors.success),
+                          SizedBox(width: 2),
+                          Text(
+                            'موثق',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              // Rating Pill Badge (Node 21:4688)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: AppRadius.radiusSm,
+                const SizedBox(height: 3),
+                Text(
+                  _formatArabicDigits(state.user.phone ?? '01012345678'),
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-                child: Row(
+                const SizedBox(height: 4),
+                Row(
                   children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 14,
-                      color: AppColors.accentYellow,
-                    ),
+                    const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
                     const SizedBox(width: 4),
                     Text(
-                      state.rating.toString(),
+                      '${_formatArabicDigits(state.user.rating.toStringAsFixed(1))} (٤٢ تقييم)',
                       style: const TextStyle(
+                        fontFamily: 'Cairo',
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
                     ),
                   ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.s16),
-
-          // Instantaneous Role Switcher Control (Node 21:4703)
-          RoleSwitcherBar(
-            currentRole: state.activeRole,
-            onRoleChanged: (newRole) {
-              cubit.switchRole(newRole);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    newRole == SikkaUserRole.captain
-                        ? 'تم التبديل إلى وضع الكابتن بنجاح.'
-                        : 'تم التبديل إلى وضع الراكب بنجاح.',
-                  ),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: AppSpacing.s12),
-
-          // Live Performance Pulse Strip (Node 21:4716)
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s12,
-              vertical: AppSpacing.s8,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSoft,
-              borderRadius: AppRadius.radiusMd,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildPulseStat(
-                  label: 'المشاوير المكتملة',
-                  value: '${state.totalRides}',
-                ),
-                Container(width: 1, height: 20, color: AppColors.border),
-                _buildPulseStat(
-                  label: 'معدل الالتزام',
-                  value: '٩٨٪',
-                ),
-                Container(width: 1, height: 20, color: AppColors.border),
-                _buildPulseStat(
-                  label: 'مستوى الثقة',
-                  value: 'فائق (مستوى ٣)',
                 ),
               ],
             ),
@@ -396,64 +374,88 @@ class _ProfileView extends StatelessWidget {
     );
   }
 
-  Widget _buildPulseStat({required String label, required String value}) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            color: AppColors.textMuted,
-          ),
-        ),
-        const SizedBox(height: 1),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: AppColors.brandIndigoDeep,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRoleContextBanner(BuildContext context, ProfileUiState state) {
-    final isCaptain = state.isCaptain;
-
+  // 2. Role Switcher Control
+  Widget _buildRoleSwitcher(BuildContext context, ProfileState state) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.s12),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isCaptain
-            ? AppColors.surfaceIndigoTintLight
-            : const Color(0xFFF0FDF4),
-        borderRadius: AppRadius.radiusMd,
-        border: Border.all(
-          color: isCaptain
-              ? AppColors.brandIndigo.withValues(alpha: 0.15)
-              : AppColors.success.withValues(alpha: 0.2),
-        ),
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
-          Icon(
-            isCaptain ? Icons.drive_eta_rounded : Icons.hiking_rounded,
-            color: isCaptain ? AppColors.brandIndigo : AppColors.success,
-            size: 20,
-          ),
-          const SizedBox(width: AppSpacing.s10),
           Expanded(
-            child: Text(
-              isCaptain
-                  ? 'أنت تتصفح حالياً بـ "وضع الكابتن": يمكنك إنشاء ومشاركة مسارات سيارتك واستقبال طلبات الركاب بعمولة ١٠٪ فقط.'
-                  : 'أنت تتصفح حالياً بـ "وضع الراكب": يمكنك تصفح الرحلات المتاحة والاشتراك في المسارات المتوافقة بدون عمولات إضافية.',
-              style: TextStyle(
-                fontSize: 12,
-                color: isCaptain
-                    ? AppColors.brandIndigoDeep
-                    : const Color(0xFF166534),
-                height: 1.45,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                if (state.isCaptainMode) {
+                  context.read<ProfileCubit>().toggleRole();
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: !state.isCaptainMode ? AppColors.brandIndigo : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.person_rounded,
+                      size: 18,
+                      color: !state.isCaptainMode ? Colors.white : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'وضع الراكب',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: !state.isCaptainMode ? Colors.white : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                if (!state.isCaptainMode) {
+                  context.read<ProfileCubit>().toggleRole();
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: state.isCaptainMode ? AppColors.brandIndigoDeep : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.directions_car_rounded,
+                      size: 18,
+                      color: state.isCaptainMode ? Colors.white : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'وضع الكابتن',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: state.isCaptainMode ? Colors.white : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -462,64 +464,172 @@ class _ProfileView extends StatelessWidget {
     );
   }
 
-  Widget _buildSettingsGroup({
-    required String title,
-    required List<Widget> items,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(right: 4, bottom: 8),
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textSecondary,
+  // 3. Dynamic Captain Alert
+  Widget _buildCaptainAlert() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.brandIndigoLight),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.info_outline_rounded, color: AppColors.brandIndigo, size: 22),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'أنت الآن في وضع الكابتن: بيانات عربيتك جاهزة للاستقبال والرحلات النشطة مفعلة.',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: AppColors.brandIndigoDark,
+                height: 1.4,
+              ),
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceDefault,
-            borderRadius: AppRadius.radiusLg,
-            border: Border.all(color: AppColors.border),
+        ],
+      ),
+    );
+  }
+
+  // 4. Performance Pulse Strip
+  Widget _buildPerformanceStrip(BuildContext context, ProfileState state) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'إجمالي الرحلات',
+              value: _formatArabicDigits(state.user.totalRides.toString()),
+              color: AppColors.brandIndigo,
+              icon: Icons.alt_route_rounded,
+            ),
           ),
-          child: Column(
-            children: items,
+          Container(width: 1, height: 36, color: AppColors.border),
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'معدل الالتزام',
+              value: '${_formatArabicDigits(state.commitmentRate.toString())}٪',
+              color: AppColors.success,
+              icon: Icons.thumb_up_alt_outlined,
+            ),
+          ),
+          Container(width: 1, height: 36, color: AppColors.border),
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'عدد الإلغاءات',
+              value: _formatArabicDigits(state.cancellationsCount.toString()),
+              color: state.cancellationsCount > 2 ? AppColors.error : AppColors.textSecondary,
+              icon: Icons.cancel_outlined,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPulseMetric({
+    required String title,
+    required String value,
+    required Color color,
+    required IconData icon,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSettingsTile({
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, right: 4),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemGroup(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceDefault,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildActionItem({
     required IconData icon,
     required String title,
     required String subtitle,
-    String? trailingBadge,
     required VoidCallback onTap,
+    bool isVerified = false,
   }) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s16,
-          vertical: AppSpacing.s12,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
-                borderRadius: AppRadius.radiusMd,
+                color: AppColors.surfaceSoft,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: AppColors.brandIndigo, size: 20),
+              child: Icon(icon, size: 20, color: AppColors.brandIndigo),
             ),
-            const SizedBox(width: AppSpacing.s12),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -527,46 +637,179 @@ class _ProfileView extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      color: isVerified ? AppColors.success : AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            if (trailingBadge != null) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
-                  borderRadius: AppRadius.radiusFull,
-                ),
-                child: Text(
-                  trailingBadge,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.success,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            const Icon(
-              Icons.arrow_back_ios_rounded,
-              size: 14,
-              color: AppColors.textMuted,
-            ),
+            const Icon(Icons.arrow_back_ios_new_rounded, size: 14, color: AppColors.divider),
           ],
+        ),
+      ),
+    );
+  }
+
+  // 9. Logout Button
+  Widget _buildLogoutButton(BuildContext context) {
+    return OutlinedButton(
+      onPressed: () => _showLogoutDialog(context),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.error,
+        side: const BorderSide(color: AppColors.error, width: 1.2),
+        minimumSize: const Size(double.infinity, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.logout_rounded, size: 18),
+          SizedBox(width: 8),
+          Text(
+            'تسجيل الخروج',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 10. SIKKA Cultural Brand Ethos Tagline
+  Widget _buildCulturalFooter() {
+    return const Column(
+      children: [
+        Text(
+          'سِكّة • عربيتنا لبعض وطريقنا واحد في مصر',
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        SizedBox(height: 2),
+        Text(
+          'الإصدار 1.0.0 (SIKKA Civic Transport)',
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 10,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showEditProfileDialog(BuildContext context, ProfileState state) {
+    final nameController = TextEditingController(text: state.user.fullName);
+    final phoneController = TextEditingController(text: state.user.phone ?? '');
+    String? localError;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text(
+              'تعديل البيانات الشخصية',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('الاسم بالكامل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      hintText: 'الاسم ثلاثي',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('رقم الموبايل المصري', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: '01012345678',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  if (localError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      localError!,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.error),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary)),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final name = nameController.text.trim();
+                  final phone = phoneController.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(() => localError = 'يرجى إدخال الاسم');
+                    return;
+                  }
+                  if (phone.isNotEmpty && !Validators.isValidEgyptianPhone(phone)) {
+                    setDialogState(() => localError = 'رقم الهاتف غير صحيح. يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015');
+                    return;
+                  }
+                  Navigator.of(dialogCtx).pop();
+                  context.read<ProfileCubit>().updateProfile(
+                    fullName: name,
+                    phone: phone.isNotEmpty ? phone : null,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandIndigo,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -578,30 +821,31 @@ class _ProfileView extends StatelessWidget {
       builder: (dialogCtx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.radiusLg),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text(
-            'تسجيل الخروج',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            'تأكيد تسجيل الخروج',
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: const Text(
-            'هل أنت متأكد من رغبتك في تسجيل الخروج من حسابك في سِكّة؟',
-            style: TextStyle(fontSize: 13),
+            'هل أنت متأكد من رغبتك في تسجيل الخروج من سِكّة؟',
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('إلغاء'),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary)),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-              ),
               onPressed: () {
                 Navigator.of(dialogCtx).pop();
-                context.go('/login');
+                context.read<ProfileCubit>().logout();
+                context.go(AppRoutes.login);
               },
-              child: const Text('تسجيل الخروج'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('خروج', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'auth_cubit.dart';
 import 'login_ui_state.dart';
 
 class LoginUiCubit extends Cubit<LoginUiState> {
@@ -69,8 +70,12 @@ class LoginUiCubit extends Cubit<LoginUiState> {
 
     emit(state.copyWith(isLoading: true, clearErrors: true));
 
-    // Simulate local UI operation
-    await Future.delayed(const Duration(milliseconds: 700));
+    try {
+      await AuthCubit().login(
+        phone: phone,
+        password: password,
+      );
+    } catch (_) {}
 
     emit(state.copyWith(
       isLoading: false,

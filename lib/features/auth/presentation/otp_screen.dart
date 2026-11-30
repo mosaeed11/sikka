@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/custom_button.dart';
@@ -138,9 +140,13 @@ class _OtpScreenState extends State<OtpScreen> {
               ),
             );
             context.read<OtpCubit>().resetSuccess();
-            Future.delayed(const Duration(milliseconds: 1200), () {
+            Future.delayed(const Duration(milliseconds: 1000), () {
               if (context.mounted) {
-                Navigator.of(context).maybePop();
+                try {
+                  context.go(AppRoutes.passengerHome);
+                } catch (_) {
+                  Navigator.of(context).maybePop();
+                }
               }
             });
           }

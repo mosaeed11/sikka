@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../captain/presentation/captain_home_screen.dart';
+import '../../rides/presentation/home_screen.dart';
+import '../logic/auth_cubit.dart';
+import 'login_screen.dart';
 import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -45,20 +50,32 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    // Auto navigate to Onboarding after splash duration
-    Future.delayed(const Duration(milliseconds: 2800), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) =>
-                const OnboardingScreen(),
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            transitionDuration: const Duration(milliseconds: 400),
-          ),
-        );
+    // Auto navigate after splash duration based on session & onboarding state
+    Future.delayed(const Duration(milliseconds: 2200), () {
+      if (!mounted) return;
+      final isOnboarded = AppPreferences.isOnboardingCompleted;
+      final savedUser = AppPreferences.savedUser ?? AuthCubit.currentUserSession;
+
+      Widget targetScreen;
+      if (!isOnboarded) {
+        targetScreen = const OnboardingScreen();
+      } else if (savedUser != null) {
+        targetScreen = savedUser.isCaptain
+            ? const CaptainHomeScreen()
+            : const HomeScreen();
+      } else {
+        targetScreen = const LoginScreen();
       }
+
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => targetScreen,
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 400),
+        ),
+      );
     });
   }
 
