@@ -39,6 +39,12 @@ class SupabaseConfig {
     if (_isInitialized) return;
 
     try {
+      if (anonKey.isEmpty) {
+        throw ArgumentError(
+          'SUPABASE_ANON_KEY is not set. Define the environment variable SUPABASE_ANON_KEY before running the app.\n'
+          'Example: flutter run --dart-define=SUPABASE_ANON_KEY=your_key_here',
+        );
+      }
       await Supabase.initialize(
         url: url,
         // ignore: deprecated_member_use

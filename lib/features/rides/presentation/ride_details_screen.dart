@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../core/router/app_router.dart';
 import '../logic/ride_details_cubit.dart';
 import '../logic/ride_details_state.dart';
 
@@ -1823,9 +1825,10 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                     ),
                     onPressed: () {
                       Navigator.of(dialogContext).pop();
+                      context.push(AppRoutes.bookingConfirmation);
                     },
                     child: const Text(
-                      'حسناً',
+                      'متابعة حالة الطلب والرد الفوري',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 15,

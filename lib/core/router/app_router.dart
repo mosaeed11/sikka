@@ -18,6 +18,8 @@ import '../../features/rides/presentation/create_ride_screen.dart';
 import '../../features/captain/presentation/captain_home_screen.dart';
 import '../../features/captain/presentation/ride_requests_screen.dart';
 import '../../features/captain/presentation/captain_earnings_screen.dart';
+import '../../features/bookings/presentation/booking_confirmation_screen.dart';
+import '../../features/bookings/logic/request_state.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -33,6 +35,7 @@ class AppRoutes {
   static const String requestRide = '/request-ride';
   static const String matchingResults = '/matching-results';
   static const String rideDetails = '/ride-details';
+  static const String bookingConfirmation = '/booking-confirmation';
   static const String captainHome = '/captain-home';
   static const String createRide = '/create-ride';
   static const String rideRequests = '/ride-requests';
@@ -103,6 +106,13 @@ class AppRouter {
       GoRoute(
         path: AppRoutes.rideDetails,
         builder: (context, state) => const RideDetailsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.bookingConfirmation,
+        builder: (context, state) {
+          final requestState = state.extra as RequestState?;
+          return BookingConfirmationScreen(initialRequest: requestState);
+        },
       ),
       GoRoute(
         path: AppRoutes.captainHome,
