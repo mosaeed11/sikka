@@ -5,10 +5,18 @@ import 'matching_results_state.dart';
 class MatchingResultsCubit extends Cubit<MatchingResultsState> {
   final RidesRepo _ridesRepo;
 
-  MatchingResultsCubit({RidesRepo? ridesRepo})
-      : _ridesRepo = ridesRepo ?? RidesRepo(),
+  MatchingResultsCubit({
+    RidesRepo? ridesRepo,
+    String? pickupQuery,
+    String? dropoffQuery,
+    int seats = 1,
+  })  : _ridesRepo = ridesRepo ?? RidesRepo(),
         super(const MatchingResultsState()) {
-    loadMatches();
+    if (pickupQuery != null || dropoffQuery != null) {
+      searchLiveRides(pickup: pickupQuery, dropoff: dropoffQuery, seats: seats);
+    } else {
+      loadMatches();
+    }
   }
 
   static const List<MatchedRideItem> _defaultRides = [
@@ -87,7 +95,7 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
       );
 
       if (liveRides.isNotEmpty) {
-        final mappedRides = liveRides.map((ride) {
+        final List<MatchedRideItem> mappedRides = liveRides.map((ride) {
           final hour = ride.departureTime.hour;
           final minute = ride.departureTime.minute.toString().padLeft(2, '0');
           final period = hour >= 12 ? 'م' : 'ص';
@@ -113,6 +121,13 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
             isFeatured: ride.id == liveRides.first.id,
           );
         }).toList();
+
+        // Supplement with fallback default rides if needed
+        for (final def in _defaultRides) {
+          if (!mappedRides.any((r) => r.id == def.id)) {
+            mappedRides.add(def);
+          }
+        }
 
         emit(state.copyWith(
           isLoading: false,

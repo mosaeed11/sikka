@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import '../../../core/utils/egyptian_locations.dart';
 import '../logic/create_ride_cubit.dart';
 import '../logic/create_ride_state.dart';
 
@@ -30,11 +30,6 @@ class CreateRideScreen extends StatelessWidget {
 
 class _CreateRideView extends StatelessWidget {
   const _CreateRideView();
-
-  // Coordinates for the route preview between Maadi and New Cairo
-  static const LatLng _pickupPoint = LatLng(29.9602, 31.2569);
-  static const LatLng _midRoutePoint = LatLng(29.9950, 31.3600);
-  static const LatLng _dropoffPoint = LatLng(30.0240, 31.4720);
 
   static String _toArabicDigits(int number) {
     const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -72,7 +67,7 @@ class _CreateRideView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // 1. Interactive Map Preview Backdrop (Cairo Highway Corridor)
-                          _buildMapBackdrop(),
+                          _buildMapBackdrop(state),
 
                           // Content container overlapping map
                           Padding(
@@ -87,7 +82,7 @@ class _CreateRideView extends StatelessWidget {
                                   const SizedBox(height: 16),
 
                                   // 3. Section 2: Route First Corridor (The Hero Card)
-                                  _buildRouteCorridorCard(),
+                                  _buildRouteCorridorCard(context, state),
                                   const SizedBox(height: 16),
 
                                   // 4. Section 3: Departure Date & Time
@@ -249,7 +244,7 @@ class _CreateRideView extends StatelessWidget {
   }
 
   /// 2. Interactive Map Preview Backdrop (Cairo Highway Corridor via flutter_map)
-  Widget _buildMapBackdrop() {
+  Widget _buildMapBackdrop(CreateRideState state) {
     return SizedBox(
       height: 180,
       width: double.infinity,
@@ -257,10 +252,11 @@ class _CreateRideView extends StatelessWidget {
         children: [
           // OpenStreetMap implementation
           FlutterMap(
-            options: const MapOptions(
-              initialCenter: LatLng(29.9920, 31.3645),
+            key: ValueKey('${state.pickupLat}_${state.dropoffLat}'),
+            options: MapOptions(
+              initialCenter: state.midPoint,
               initialZoom: 11.2,
-              interactionOptions: InteractionOptions(
+              interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.none,
               ),
             ),
@@ -272,10 +268,10 @@ class _CreateRideView extends StatelessWidget {
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: const [
-                      _pickupPoint,
-                      _midRoutePoint,
-                      _dropoffPoint,
+                    points: [
+                      state.pickupPoint,
+                      state.midPoint,
+                      state.dropoffPoint,
                     ],
                     strokeWidth: 4.5,
                     color: const Color(0xFF3525CD),
@@ -285,7 +281,7 @@ class _CreateRideView extends StatelessWidget {
               MarkerLayer(
                 markers: [
                   Marker(
-                    point: _pickupPoint,
+                    point: state.pickupPoint,
                     width: 30,
                     height: 30,
                     child: Container(
@@ -302,7 +298,7 @@ class _CreateRideView extends StatelessWidget {
                     ),
                   ),
                   Marker(
-                    point: _dropoffPoint,
+                    point: state.dropoffPoint,
                     width: 30,
                     height: 30,
                     child: Container(
@@ -487,7 +483,7 @@ class _CreateRideView extends StatelessWidget {
   }
 
   /// 4. Section 2: Route First Corridor (The Hero Card)
-  Widget _buildRouteCorridorCard() {
+  Widget _buildRouteCorridorCard(BuildContext context, CreateRideState state) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -583,41 +579,45 @@ class _CreateRideView extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F3FF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'نقطة الانطلاق (الركوب)',
-                                style: TextStyle(
-                                  color: Color(0xFF464555),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                        child: InkWell(
+                          onTap: () => _showCaptainLocationPicker(context, isDropoff: false),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F3FF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'نقطة الانطلاق (الركوب)',
+                                  style: TextStyle(
+                                    color: Color(0xFF464555),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'المعادي — محطة مترو المعادي',
-                                style: TextStyle(
-                                  color: Color(0xFF141B2B),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
+                                const SizedBox(height: 2),
+                                Text(
+                                  state.pickupTitle,
+                                  style: const TextStyle(
+                                    color: Color(0xFF141B2B),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'شارع ٩، أمام مخرج المترو الرئيسي',
-                                style: TextStyle(
-                                  color: Color(0xFF464555),
-                                  fontSize: 12,
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'شارع ٩، أمام مخرج المترو الرئيسي',
+                                  style: TextStyle(
+                                    color: Color(0xFF464555),
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -647,41 +647,45 @@ class _CreateRideView extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F3FF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'الوجهة النهائية (النزول)',
-                                style: TextStyle(
-                                  color: Color(0xFF464555),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                        child: InkWell(
+                          onTap: () => _showCaptainLocationPicker(context, isDropoff: true),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F3FF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'الوجهة النهائية (النزول)',
+                                  style: TextStyle(
+                                    color: Color(0xFF464555),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'التجمع الخامس — كونكورد بلازا',
-                                style: TextStyle(
-                                  color: Color(0xFF141B2B),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
+                                const SizedBox(height: 2),
+                                Text(
+                                  state.dropoffTitle,
+                                  style: const TextStyle(
+                                    color: Color(0xFF141B2B),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'شارع التسعين الجنوبي، بجوار البوابة الرئيسية',
-                                style: TextStyle(
-                                  color: Color(0xFF464555),
-                                  fontSize: 12,
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'شارع التسعين الجنوبي، بجوار البوابة الرئيسية',
+                                  style: TextStyle(
+                                    color: Color(0xFF464555),
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1944,5 +1948,151 @@ class _CreateRideView extends StatelessWidget {
         context.read<CreateRideCubit>().resetPublishStatus();
       }
     });
+  }
+
+  void _showCaptainLocationPicker(BuildContext context, {required bool isDropoff}) {
+    final cubit = context.read<CreateRideCubit>();
+    String searchQuery = '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (bottomSheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filteredLocations = EgyptianLocations.all.where((loc) {
+              if (searchQuery.trim().isEmpty) return true;
+              final q = searchQuery.toLowerCase().trim();
+              return loc.title.toLowerCase().contains(q) ||
+                  loc.area.toLowerCase().contains(q);
+            }).toList();
+
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(bottomSheetContext).viewInsets.bottom,
+                  top: 16,
+                  left: 16,
+                  right: 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 48,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(
+                          isDropoff ? Icons.location_on_rounded : Icons.directions_car_rounded,
+                          color: const Color(0xFF3525CD),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isDropoff ? 'اختر نقطة الوصول للكابتن' : 'اختر نقطة الانطلاق للكابتن',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF141B2B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      onChanged: (val) {
+                        setModalState(() {
+                          searchQuery = val;
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'ابحث عن مسار أو منطقة...',
+                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF6B7280)),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(bottomSheetContext).size.height * 0.45,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: filteredLocations.length,
+                        separatorBuilder: (context, index) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final loc = filteredLocations[index];
+                          return ListTile(
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE9EDFF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.alt_route_rounded,
+                                color: Color(0xFF3525CD),
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(
+                              loc.title,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF141B2B),
+                              ),
+                            ),
+                            subtitle: Text(
+                              loc.area,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF6B7280),
+                              ),
+                            ),
+                            onTap: () {
+                              if (isDropoff) {
+                                cubit.setDropoffLocation(loc.title, loc.lat, loc.lng);
+                              } else {
+                                cubit.setPickupLocation(loc.title, loc.lat, loc.lng);
+                              }
+                              Navigator.pop(bottomSheetContext);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }

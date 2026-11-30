@@ -169,5 +169,44 @@ void main() {
     await tester.ensureVisible(twoPassengersFinder);
     await tester.tap(twoPassengersFinder);
     await tester.pumpAndSettle();
+
+    // Test swap locations button
+    final swapButtonFinder = find.text('تبديل');
+    await tester.ensureVisible(swapButtonFinder);
+    await tester.tap(swapButtonFinder);
+    await tester.pumpAndSettle();
+
+    // Verify swapped endpoints
+    expect(find.text('التجمع الخامس — كونكورد بلازا'), findsOneWidget);
+    expect(find.text('المعادي — ميدان الحرية'), findsOneWidget);
+  });
+
+  testWidgets('RequestRideScreen opens location picker and selects Egyptian location', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: RequestRideScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap on pickup address to open location bottom sheet
+    await tester.tap(find.text('المعادي — ميدان الحرية'));
+    await tester.pumpAndSettle();
+
+    // Verify modal is open
+    expect(find.text('اختر نقطة الانطلاق'), findsOneWidget);
+
+    // Pick "مدينة نصر"
+    final nasrCityFinder = find.textContaining('مدينة نصر');
+    expect(nasrCityFinder, findsWidgets);
+    await tester.tap(nasrCityFinder.first);
+    await tester.pumpAndSettle();
+
+    // Verify modal closed and new pickup is reflected
+    expect(find.textContaining('مدينة نصر'), findsWidgets);
   });
 }

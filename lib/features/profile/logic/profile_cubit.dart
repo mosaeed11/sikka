@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../auth/data/user_model.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../data/profile_repo.dart';
 import 'profile_state.dart';
 
@@ -11,6 +12,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         super(
           ProfileState(
             user: initialUser ??
+                AuthCubit.currentUserSession ??
                 const UserModel(
                   id: 'user_01',
                   fullName: 'محمد سعيد',
@@ -21,7 +23,7 @@ class ProfileCubit extends Cubit<ProfileState> {
                   totalRides: 54,
                   status: 'active',
                 ),
-            isCaptainMode: initialUser?.isCaptain ?? false,
+            isCaptainMode: (initialUser ?? AuthCubit.currentUserSession)?.isCaptain ?? false,
           ),
         );
 
@@ -41,6 +43,8 @@ class ProfileCubit extends Cubit<ProfileState> {
       status: state.user.status,
     );
 
+    AuthCubit().updateActiveProfile(role: updatedRole);
+
     emit(state.copyWith(
       isCaptainMode: nextMode,
       user: updatedUser,
@@ -57,8 +61,9 @@ class ProfileCubit extends Cubit<ProfileState> {
     try {
       final updated = await _profileRepo.updateProfile(
         userId: state.user.id,
-        fullName: newName,
+        fullName: newName.trim(),
       );
+      AuthCubit().updateActiveProfile(fullName: newName.trim());
       emit(state.copyWith(
         user: updated,
         isLoading: false,
@@ -68,7 +73,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       // Fallback local update
       final updatedUser = UserModel(
         id: state.user.id,
-        fullName: newName,
+        fullName: newName.trim(),
         phone: state.user.phone,
         email: state.user.email,
         role: state.user.role,
@@ -77,16 +82,18 @@ class ProfileCubit extends Cubit<ProfileState> {
         totalRides: state.user.totalRides,
         status: state.user.status,
       );
+      AuthCubit().updateActiveProfile(fullName: newName.trim());
       emit(state.copyWith(
         user: updatedUser,
         isLoading: false,
-        message: 'تم حفظ الاسم محلياً',
+        message: 'تم حفظ الاسم بنجاح',
       ));
     }
   }
 
   /// Logout
   void logout() {
+    AuthCubit().signOut();
     emit(state.copyWith(
       message: 'تم تسجيل الخروج بنجاح',
     ));

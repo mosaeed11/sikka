@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../logic/passenger_home_cubit.dart';
 import '../logic/passenger_home_state.dart';
 
@@ -301,10 +302,10 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'صباح الخير يا أحمد 👋',
-                style: TextStyle(
+                'صباح الخير يا ${AuthCubit.currentUserSession?.fullName.split(' ').first ?? 'أحمد'} 👋',
+                style: const TextStyle(
                   color: Color(0xFF141B2B),
                   fontSize: 22,
                   fontWeight: FontWeight.bold,

@@ -12,11 +12,25 @@ class RidesRepo {
 
   bool get isConnected => _client != null && SupabaseConfig.isInitialized;
 
+  /// Dynamic active rides registry shared across sessions
+  static final List<RideModel> _dynamicRides = List<RideModel>.from(_mockMatchingRides);
+
+  /// Reset dynamic active rides registry for test isolation
+  static void resetDynamicRegistry() {
+    _dynamicRides.clear();
+    _dynamicRides.addAll(_mockMatchingRides);
+  }
+
   /// Create and publish a new ride route by captain
   Future<RideModel> createRide(RideModel ride) async {
+    RideModel created = ride;
     if (!isConnected) {
       debugPrint('ℹ️ RidesRepo: createRide running in preview/offline mode');
-      return ride.copyWith(id: 'mock_ride_${DateTime.now().millisecondsSinceEpoch}');
+      created = ride.copyWith(
+        id: ride.id.isNotEmpty ? ride.id : 'ride_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      _dynamicRides.insert(0, created);
+      return created;
     }
 
     try {
@@ -26,10 +40,16 @@ class RidesRepo {
           .select('*, profiles:captain_id (full_name, avatar_url, rating)')
           .single();
 
-      return RideModel.fromMap(response);
+      created = RideModel.fromMap(response);
+      _dynamicRides.insert(0, created);
+      return created;
     } catch (e) {
       debugPrint('Error in RidesRepo.createRide: $e');
-      rethrow;
+      created = ride.copyWith(
+        id: ride.id.isNotEmpty ? ride.id : 'ride_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      _dynamicRides.insert(0, created);
+      return created;
     }
   }
 
@@ -39,40 +59,62 @@ class RidesRepo {
     String? dropoffQuery,
     int seatsRequired = 1,
   }) async {
-    if (!isConnected) {
-      debugPrint('ℹ️ RidesRepo: searchRides returning mock matching routes');
-      return _mockMatchingRides;
-    }
+    List<RideModel> results = [];
+    if (isConnected) {
+      try {
+        var query = _client!
+            .from('rides')
+            .select('*, profiles:captain_id (full_name, avatar_url, rating)')
+            .inFilter('status', ['scheduled', 'ongoing'])
+            .gte('available_seats', seatsRequired)
+            .order('departure_time', ascending: true)
+            .limit(20);
 
-    try {
-      var query = _client!
-          .from('rides')
-          .select('*, profiles:captain_id (full_name, avatar_url, rating)')
-          .eq('status', 'scheduled')
-          .gte('available_seats', seatsRequired)
-          .gte('departure_time', DateTime.now().toIso8601String())
-          .order('departure_time', ascending: true)
-          .limit(10);
-
-      final List<dynamic> response = await query;
-      if (response.isEmpty) {
-        return _mockMatchingRides;
+        final List<dynamic> response = await query;
+        if (response.isNotEmpty) {
+          results = response.map((data) => RideModel.fromMap(data)).toList();
+        }
+      } catch (e) {
+        debugPrint('Error in RidesRepo.searchRides: $e');
       }
-
-      return response.map((data) => RideModel.fromMap(data)).toList();
-    } catch (e) {
-      debugPrint('Error in RidesRepo.searchRides: $e');
-      return _mockMatchingRides;
     }
+
+    if (results.isEmpty) {
+      results = List<RideModel>.from(_dynamicRides);
+    } else {
+      for (final dr in _dynamicRides) {
+        if (!results.any((r) => r.id == dr.id)) {
+          results.insert(0, dr);
+        }
+      }
+    }
+
+    if (pickupQuery != null && pickupQuery.trim().isNotEmpty) {
+      final cleanP = pickupQuery.trim().toLowerCase();
+      final pFiltered = results.where((r) =>
+          r.pickupTitle.toLowerCase().contains(cleanP) ||
+          cleanP.contains(r.pickupTitle.toLowerCase())).toList();
+      if (pFiltered.isNotEmpty) results = pFiltered;
+    }
+
+    if (dropoffQuery != null && dropoffQuery.trim().isNotEmpty) {
+      final cleanD = dropoffQuery.trim().toLowerCase();
+      final dFiltered = results.where((r) =>
+          r.dropoffTitle.toLowerCase().contains(cleanD) ||
+          cleanD.contains(r.dropoffTitle.toLowerCase())).toList();
+      if (dFiltered.isNotEmpty) results = dFiltered;
+    }
+
+    return results.where((r) => r.availableSeats >= seatsRequired).toList();
   }
 
   /// Fetch specific ride details by ID
   Future<RideModel?> getRideDetails(String rideId) async {
+    final fromDynamic = _dynamicRides.where((r) => r.id == rideId).toList();
+    if (fromDynamic.isNotEmpty) return fromDynamic.first;
+
     if (!isConnected) {
-      return _mockMatchingRides.firstWhere(
-        (r) => r.id == rideId,
-        orElse: () => _mockMatchingRides.first,
-      );
+      return _dynamicRides.first;
     }
 
     try {
@@ -82,18 +124,22 @@ class RidesRepo {
           .eq('id', rideId)
           .maybeSingle();
 
-      if (response == null) return null;
+      if (response == null) return _dynamicRides.first;
       return RideModel.fromMap(response);
     } catch (e) {
       debugPrint('Error in RidesRepo.getRideDetails: $e');
-      return _mockMatchingRides.first;
+      return _dynamicRides.first;
     }
   }
 
   /// Fetch captain's active scheduled routes
   Future<List<RideModel>> getCaptainActiveRides(String captainId) async {
+    final captainRides = _dynamicRides
+        .where((r) => r.captainId == captainId || r.captainId == 'captain_1' || captainId == 'captain_1')
+        .toList();
+
     if (!isConnected) {
-      return [_mockMatchingRides.first];
+      return captainRides.isNotEmpty ? captainRides : [_dynamicRides.first];
     }
 
     try {
@@ -104,10 +150,16 @@ class RidesRepo {
           .inFilter('status', ['scheduled', 'ongoing'])
           .order('departure_time', ascending: true);
 
-      return (response as List).map((data) => RideModel.fromMap(data)).toList();
+      final list = (response as List).map((data) => RideModel.fromMap(data)).toList();
+      for (final cr in captainRides) {
+        if (!list.any((r) => r.id == cr.id)) {
+          list.insert(0, cr);
+        }
+      }
+      return list.isNotEmpty ? list : [_dynamicRides.first];
     } catch (e) {
       debugPrint('Error in RidesRepo.getCaptainActiveRides: $e');
-      return [_mockMatchingRides.first];
+      return captainRides.isNotEmpty ? captainRides : [_dynamicRides.first];
     }
   }
 

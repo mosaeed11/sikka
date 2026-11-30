@@ -13,26 +13,48 @@ import '../logic/matching_results_state.dart';
 /// Uses MatchingResultsCubit for reactive BLoC/Cubit state management.
 class MatchingResultsScreen extends StatelessWidget {
   final MatchingResultsCubit? cubit;
+  final String? initialPickup;
+  final String? initialDropoff;
+  final int seats;
 
-  const MatchingResultsScreen({super.key, this.cubit});
+  const MatchingResultsScreen({
+    super.key,
+    this.cubit,
+    this.initialPickup,
+    this.initialDropoff,
+    this.seats = 1,
+  });
 
   @override
   Widget build(BuildContext context) {
     if (cubit != null) {
       return BlocProvider.value(
         value: cubit!,
-        child: const _MatchingResultsView(),
+        child: _MatchingResultsView(
+          pickup: initialPickup,
+          dropoff: initialDropoff,
+        ),
       );
     }
     return BlocProvider(
-      create: (_) => MatchingResultsCubit(),
-      child: const _MatchingResultsView(),
+      create: (_) => MatchingResultsCubit(
+        pickupQuery: initialPickup,
+        dropoffQuery: initialDropoff,
+        seats: seats,
+      ),
+      child: _MatchingResultsView(
+        pickup: initialPickup,
+        dropoff: initialDropoff,
+      ),
     );
   }
 }
 
 class _MatchingResultsView extends StatefulWidget {
-  const _MatchingResultsView();
+  final String? pickup;
+  final String? dropoff;
+
+  const _MatchingResultsView({this.pickup, this.dropoff});
 
   @override
   State<_MatchingResultsView> createState() => _MatchingResultsViewState();
@@ -432,10 +454,12 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        'المعادي (شارع ٩) ← التجمع الخامس (التسعين)',
-                        style: TextStyle(
+                        (widget.pickup != null && widget.dropoff != null)
+                            ? '${widget.pickup!.split('—').first.trim()} ← ${widget.dropoff!.split('—').first.trim()}'
+                            : 'المعادي (شارع ٩) ← التجمع الخامس (التسعين)',
+                        style: const TextStyle(
                           color: Color(0xFF141B2B),
                           fontSize: 11,
                           fontWeight: FontWeight.bold,

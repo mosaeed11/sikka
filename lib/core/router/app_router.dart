@@ -120,7 +120,17 @@ class AppRouter {
       ),
       GoRoute(
         path: AppRoutes.matchingResults,
-        builder: (context, state) => const MatchingResultsScreen(),
+        builder: (context, state) {
+          final extraMap = state.extra as Map<String, dynamic>?;
+          final pickup = extraMap?['pickup'] as String?;
+          final dropoff = extraMap?['dropoff'] as String?;
+          final seats = extraMap?['seats'] as int? ?? 1;
+          return MatchingResultsScreen(
+            initialPickup: pickup,
+            initialDropoff: dropoff,
+            seats: seats,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.rideDetails,

@@ -76,8 +76,8 @@ void main() {
       expect(cubit.state.acceptWallet, false);
     });
 
-    test('publishRide and resetPublishStatus update publication state', () {
-      cubit.publishRide();
+    test('publishRide and resetPublishStatus update publication state', () async {
+      await cubit.publishRide();
       expect(cubit.state.isRidePublished, true);
 
       cubit.resetPublishStatus();

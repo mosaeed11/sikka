@@ -1,13 +1,20 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 /// State for Screen 06: Create Ride (اعمل رحلة)
 class CreateRideState extends Equatable {
   final bool isScheduled; // true: لاحقًا (مجدول), false: دلوقتي (فوري)
   final TimeOfDay selectedTime;
   final DateTime selectedDate;
+  final String pickupTitle;
+  final double pickupLat;
+  final double pickupLng;
+  final String dropoffTitle;
+  final double dropoffLat;
+  final double dropoffLng;
   final int availableSeats; // 1 to 4
-  final int seatFare; // 50 EGP
+  final int seatFare; // EGP
   final bool acceptCash;
   final bool acceptWallet;
   final bool isRidePublished;
@@ -17,13 +24,26 @@ class CreateRideState extends Equatable {
     this.isScheduled = true,
     this.selectedTime = const TimeOfDay(hour: 8, minute: 30),
     DateTime? selectedDate,
+    this.pickupTitle = 'المعادي — محطة مترو المعادي',
+    this.pickupLat = 29.9602,
+    this.pickupLng = 31.2569,
+    this.dropoffTitle = 'التجمع الخامس — كونكورد بلازا',
+    this.dropoffLat = 30.0240,
+    this.dropoffLng = 31.4720,
     this.availableSeats = 3,
     this.seatFare = 50,
     this.acceptCash = true,
     this.acceptWallet = true,
     this.isRidePublished = false,
     this.isLoading = false,
-  }) : selectedDate = selectedDate ?? DateTime(2026, 5, 12);
+  }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
+
+  LatLng get pickupPoint => LatLng(pickupLat, pickupLng);
+  LatLng get dropoffPoint => LatLng(dropoffLat, dropoffLng);
+  LatLng get midPoint => LatLng(
+        (pickupLat + dropoffLat) / 2,
+        (pickupLng + dropoffLng) / 2,
+      );
 
   int get totalExpectedFare => availableSeats * seatFare;
   int get platformFee => (totalExpectedFare * 0.10).round();
@@ -33,6 +53,12 @@ class CreateRideState extends Equatable {
     bool? isScheduled,
     TimeOfDay? selectedTime,
     DateTime? selectedDate,
+    String? pickupTitle,
+    double? pickupLat,
+    double? pickupLng,
+    String? dropoffTitle,
+    double? dropoffLat,
+    double? dropoffLng,
     int? availableSeats,
     int? seatFare,
     bool? acceptCash,
@@ -44,6 +70,12 @@ class CreateRideState extends Equatable {
       isScheduled: isScheduled ?? this.isScheduled,
       selectedTime: selectedTime ?? this.selectedTime,
       selectedDate: selectedDate ?? this.selectedDate,
+      pickupTitle: pickupTitle ?? this.pickupTitle,
+      pickupLat: pickupLat ?? this.pickupLat,
+      pickupLng: pickupLng ?? this.pickupLng,
+      dropoffTitle: dropoffTitle ?? this.dropoffTitle,
+      dropoffLat: dropoffLat ?? this.dropoffLat,
+      dropoffLng: dropoffLng ?? this.dropoffLng,
       availableSeats: availableSeats ?? this.availableSeats,
       seatFare: seatFare ?? this.seatFare,
       acceptCash: acceptCash ?? this.acceptCash,
@@ -58,6 +90,12 @@ class CreateRideState extends Equatable {
         isScheduled,
         selectedTime,
         selectedDate,
+        pickupTitle,
+        pickupLat,
+        pickupLng,
+        dropoffTitle,
+        dropoffLat,
+        dropoffLng,
         availableSeats,
         seatFare,
         acceptCash,

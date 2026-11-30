@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/utils/egyptian_locations.dart';
+import '../../../core/utils/validators.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../data/ride_model.dart';
 import '../data/rides_repo.dart';
 import 'create_ride_state.dart';
@@ -28,6 +32,52 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     emit(state.copyWith(selectedDate: date));
   }
 
+  /// Update pickup location
+  void setPickupLocation(String title, [double? lat, double? lng]) {
+    final loc = EgyptianLocations.resolveLocation(title, isDropoff: false);
+    final pLat = lat ?? loc.lat;
+    final pLng = lng ?? loc.lng;
+
+    final km = EgyptianLocations.calculateDistanceKm(
+      LatLng(pLat, pLng),
+      LatLng(state.dropoffLat, state.dropoffLng),
+    );
+    final suggestedFare = EgyptianLocations.calculateSuggestedFare(km);
+
+    emit(state.copyWith(
+      pickupTitle: title,
+      pickupLat: pLat,
+      pickupLng: pLng,
+      seatFare: suggestedFare,
+    ));
+  }
+
+  /// Update dropoff location
+  void setDropoffLocation(String title, [double? lat, double? lng]) {
+    final loc = EgyptianLocations.resolveLocation(title, isDropoff: true);
+    final dLat = lat ?? loc.lat;
+    final dLng = lng ?? loc.lng;
+
+    final km = EgyptianLocations.calculateDistanceKm(
+      LatLng(state.pickupLat, state.pickupLng),
+      LatLng(dLat, dLng),
+    );
+    final suggestedFare = EgyptianLocations.calculateSuggestedFare(km);
+
+    emit(state.copyWith(
+      dropoffTitle: title,
+      dropoffLat: dLat,
+      dropoffLng: dLng,
+      seatFare: suggestedFare,
+    ));
+  }
+
+  /// Set custom fare per seat
+  void setSeatFare(int fare) {
+    if (fare <= 0) return;
+    emit(state.copyWith(seatFare: fare));
+  }
+
   /// Increment available seats count (up to 4)
   void incrementSeats() {
     if (state.availableSeats < 4) {
@@ -52,8 +102,8 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     emit(state.copyWith(acceptWallet: !state.acceptWallet));
   }
 
-  /// Publish ride request and save to Supabase
-  Future<void> publishRide({
+  /// Publish ride request and save to dynamic repository + Supabase
+  Future<RideModel> publishRide({
     String? captainId,
     String? pickupTitle,
     double? pickupLat,
@@ -62,36 +112,72 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     double? dropoffLat,
     double? dropoffLng,
   }) async {
-    emit(state.copyWith(isRidePublished: true));
+    final pTitle = pickupTitle ?? state.pickupTitle;
+    final dTitle = dropoffTitle ?? state.dropoffTitle;
+    final validationError = Validators.validateEndpoints(pTitle, dTitle) ??
+        Validators.validateSeatCount(state.availableSeats) ??
+        Validators.validateFare(state.seatFare);
+
+    if (validationError != null) {
+      emit(state.copyWith(isLoading: false));
+      throw ArgumentError(validationError);
+    }
+
+    emit(state.copyWith(isLoading: true));
+
+    final departureDateTime = DateTime(
+      state.selectedDate.year,
+      state.selectedDate.month,
+      state.selectedDate.day,
+      state.selectedTime.hour,
+      state.selectedTime.minute,
+    );
+
+    final currentCaptain = AuthCubit.currentUserSession;
+    final activeCaptainId = captainId ??
+        currentCaptain?.id ??
+        SupabaseConfig.currentUserId ??
+        'captain_1';
+    final activeCaptainName = currentCaptain?.fullName ?? 'كابتن سِكّة';
+    final activeRating = currentCaptain?.rating ?? 4.9;
+
+    final ride = RideModel(
+      id: 'ride_${DateTime.now().millisecondsSinceEpoch}',
+      captainId: activeCaptainId,
+      captainName: activeCaptainName,
+      captainRating: activeRating,
+      pickupTitle: pickupTitle ?? state.pickupTitle,
+      pickupLat: pickupLat ?? state.pickupLat,
+      pickupLng: pickupLng ?? state.pickupLng,
+      dropoffTitle: dropoffTitle ?? state.dropoffTitle,
+      dropoffLat: dropoffLat ?? state.dropoffLat,
+      dropoffLng: dropoffLng ?? state.dropoffLng,
+      departureTime: departureDateTime,
+      isScheduled: state.isScheduled,
+      totalSeats: state.availableSeats,
+      availableSeats: state.availableSeats,
+      seatPrice: state.seatFare.toDouble(),
+      acceptCash: state.acceptCash,
+      acceptWallet: state.acceptWallet,
+      notes: state.acceptCash && state.acceptWallet
+          ? 'كاش أو محفظة سِكّة'
+          : (state.acceptCash ? 'كاش فقط' : 'محفظة فقط'),
+      status: 'scheduled',
+    );
+
     try {
-      final departureDateTime = DateTime(
-        state.selectedDate.year,
-        state.selectedDate.month,
-        state.selectedDate.day,
-        state.selectedTime.hour,
-        state.selectedTime.minute,
-      );
-
-      final ride = RideModel(
-        captainId: captainId ?? SupabaseConfig.currentUserId ?? 'captain_1',
-        pickupTitle: pickupTitle ?? 'المعادي (شارع ٩)',
-        pickupLat: pickupLat ?? 29.9600,
-        pickupLng: pickupLng ?? 31.2580,
-        dropoffTitle: dropoffTitle ?? 'التجمع الخامس (شارع التسعين الجنوبي)',
-        dropoffLat: dropoffLat ?? 30.0150,
-        dropoffLng: dropoffLng ?? 31.4250,
-        departureTime: departureDateTime,
-        totalSeats: state.availableSeats,
-        availableSeats: state.availableSeats,
-        seatPrice: state.seatFare.toDouble(),
-        notes: state.acceptCash && state.acceptWallet
-            ? 'كاش أو محفظة سكة'
-            : (state.acceptCash ? 'كاش فقط' : 'محفظة فقط'),
-      );
-
-      await _ridesRepo.createRide(ride);
+      final created = await _ridesRepo.createRide(ride);
+      emit(state.copyWith(
+        isLoading: false,
+        isRidePublished: true,
+      ));
+      return created;
     } catch (_) {
-      // In offline/fallback mode, still confirm publication for UX preview
+      emit(state.copyWith(
+        isLoading: false,
+        isRidePublished: true,
+      ));
+      return ride;
     }
   }
 

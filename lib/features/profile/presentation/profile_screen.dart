@@ -502,27 +502,32 @@ class _ProfileView extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildPulseMetric(
-            title: 'إجمالي الرحلات',
-            value: _formatArabicDigits(state.user.totalRides.toString()),
-            color: AppColors.brandIndigo,
-            icon: Icons.alt_route_rounded,
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'إجمالي الرحلات',
+              value: _formatArabicDigits(state.user.totalRides.toString()),
+              color: AppColors.brandIndigo,
+              icon: Icons.alt_route_rounded,
+            ),
           ),
           Container(width: 1, height: 36, color: AppColors.border),
-          _buildPulseMetric(
-            title: 'معدل الالتزام',
-            value: '${_formatArabicDigits(state.commitmentRate.toString())}٪',
-            color: AppColors.success,
-            icon: Icons.thumb_up_alt_outlined,
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'معدل الالتزام',
+              value: '${_formatArabicDigits(state.commitmentRate.toString())}٪',
+              color: AppColors.success,
+              icon: Icons.thumb_up_alt_outlined,
+            ),
           ),
           Container(width: 1, height: 36, color: AppColors.border),
-          _buildPulseMetric(
-            title: 'عدد الإلغاءات',
-            value: _formatArabicDigits(state.cancellationsCount.toString()),
-            color: state.cancellationsCount > 2 ? AppColors.error : AppColors.textSecondary,
-            icon: Icons.cancel_outlined,
+          Expanded(
+            child: _buildPulseMetric(
+              title: 'عدد الإلغاءات',
+              value: _formatArabicDigits(state.cancellationsCount.toString()),
+              color: state.cancellationsCount > 2 ? AppColors.error : AppColors.textSecondary,
+              icon: Icons.cancel_outlined,
+            ),
           ),
         ],
       ),
@@ -536,30 +541,37 @@ class _ProfileView extends StatelessWidget {
     required IconData icon,
   }) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              title,
-              style: const TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 11,
-                color: AppColors.textSecondary,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 3),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: color,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ),
       ],

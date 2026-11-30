@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sikka/features/auth/data/user_model.dart';
+import 'package:sikka/features/auth/logic/auth_cubit.dart';
 import 'package:sikka/features/profile/logic/profile_cubit.dart';
 import 'package:sikka/features/profile/presentation/profile_screen.dart';
 
 void main() {
+  setUp(() {
+    AuthCubit.resetSession();
+  });
+
+  tearDown(() {
+    AuthCubit.resetSession();
+  });
+
   group('ProfileCubit Unit Tests', () {
     test('initial state has passenger mode and user info', () {
       final cubit = ProfileCubit(

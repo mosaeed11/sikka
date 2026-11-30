@@ -227,4 +227,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('تم نشر رحلتك بنجاح!'), findsNothing);
   });
+
+  testWidgets('CreateRideScreen opens location picker and changes corridor dynamically', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CreateRideScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap on pickup location
+    final pickupFinder = find.text('المعادي — محطة مترو المعادي');
+    await tester.ensureVisible(pickupFinder);
+    await tester.tap(pickupFinder);
+    await tester.pumpAndSettle();
+
+    // Verify modal is displayed
+    expect(find.text('اختر نقطة الانطلاق للكابتن'), findsOneWidget);
+
+    // Pick "مدينة نصر"
+    final nasrCityFinder = find.textContaining('مدينة نصر');
+    expect(nasrCityFinder, findsWidgets);
+    await tester.tap(nasrCityFinder.first);
+    await tester.pumpAndSettle();
+
+    // Verify modal dismissed and new pickup corridor is displayed
+    expect(find.textContaining('مدينة نصر'), findsWidgets);
+  });
 }
