@@ -1445,9 +1445,21 @@ class _CaptainHomeView extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: () {
         context.read<CaptainHomeCubit>().selectNavTab(index);
-        if (index == 2) {
+        if (index == 1) {
+          try {
+            context.push(AppRoutes.myRides);
+          } catch (_) {}
+        } else if (index == 2) {
           try {
             context.push(AppRoutes.captainEarnings);
+          } catch (_) {}
+        } else if (index == 3) {
+          try {
+            context.push(AppRoutes.notifications);
+          } catch (_) {}
+        } else if (index == 4) {
+          try {
+            context.push(AppRoutes.profile);
           } catch (_) {}
         }
       },

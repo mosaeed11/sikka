@@ -773,7 +773,7 @@ class _BookingConfirmationView extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ElevatedButton(
-                        onPressed: () => context.go(AppRoutes.passengerHome),
+                        onPressed: () => context.go(AppRoutes.activeRide),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.success,
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -788,7 +788,7 @@ class _BookingConfirmationView extends StatelessWidget {
                               Icon(Icons.directions_car_rounded, color: Colors.white, size: 20),
                               SizedBox(width: 8),
                               Text(
-                                'عرض الرحلة في جدول رحلاتي',
+                                'متابعة الرحلة الحالية الآن',
                                 style: TextStyle(
                                   fontFamily: 'Cairo',
                                   fontSize: 15,

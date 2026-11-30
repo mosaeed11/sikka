@@ -1381,26 +1381,17 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
       onTap: () {
         context.read<PassengerHomeCubit>().changeNavIndex(index);
         if (index == 1) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('شاشة رحلاتي'),
-              duration: Duration(seconds: 1),
-            ),
-          );
+          try {
+            context.push(AppRoutes.myRides);
+          } catch (_) {}
         } else if (index == 2) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('شاشة الإشعارات'),
-              duration: Duration(seconds: 1),
-            ),
-          );
+          try {
+            context.push(AppRoutes.notifications);
+          } catch (_) {}
         } else if (index == 3) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('الملف الشخصي للراكب'),
-              duration: Duration(seconds: 1),
-            ),
-          );
+          try {
+            context.push(AppRoutes.profile);
+          } catch (_) {}
         }
       },
       child: SizedBox(

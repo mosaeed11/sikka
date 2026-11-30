@@ -1825,7 +1825,9 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                     ),
                     onPressed: () {
                       Navigator.of(dialogContext).pop();
-                      context.push(AppRoutes.bookingConfirmation);
+                      try {
+                        context.push(AppRoutes.bookingConfirmation);
+                      } catch (_) {}
                     },
                     child: const Text(
                       'متابعة حالة الطلب والرد الفوري',

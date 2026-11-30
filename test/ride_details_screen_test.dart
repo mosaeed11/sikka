@@ -199,10 +199,10 @@ void main() {
 
     expect(find.text('تم إرسال طلب الحجز بنجاح!'), findsOneWidget);
     expect(find.text('تم إرسال طلبك للكابتن أحمد محمود، وهيتم إشعارك فور تأكيد المقعد.'), findsOneWidget);
-    expect(find.text('حسناً'), findsOneWidget);
+    expect(find.text('متابعة حالة الطلب والرد الفوري'), findsOneWidget);
 
     // Dismiss dialog
-    await tester.tap(find.text('حسناً'));
+    await tester.tap(find.text('متابعة حالة الطلب والرد الفوري'));
     await tester.pumpAndSettle();
     expect(find.text('تم إرسال طلب الحجز بنجاح!'), findsNothing);
   });

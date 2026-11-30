@@ -170,7 +170,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('تم تأكيد حجزك بنجاح! 🎉'), findsOneWidget);
-      expect(find.text('عرض الرحلة في جدول رحلاتي'), findsOneWidget);
+      expect(find.text('متابعة الرحلة الحالية الآن'), findsOneWidget);
       expect(find.text('العودة للرئيسية'), findsOneWidget);
     });
 
