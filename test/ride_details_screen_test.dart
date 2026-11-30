@@ -206,4 +206,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('تم إرسال طلب الحجز بنجاح!'), findsNothing);
   });
+
+  testWidgets('RideDetailsScreen displays seat-multiplied dynamic fare (30 * 2 = 60)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: RideDetailsScreen(
+          fare: 30,
+          seats: 2,
+          captainName: 'محمود ك.',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify calculated total fare 60 EGP
+    expect(find.text('٦٠'), findsWidgets);
+    expect(find.text('(٣٠ ج.م × ٢ مقاعد)'), findsOneWidget);
+    expect(find.text('(٢ مقاعد)'), findsOneWidget);
+  });
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../rides/data/ride_model.dart';
 import '../logic/request_cubit.dart';
 import '../logic/request_state.dart';
 
@@ -773,7 +774,25 @@ class _BookingConfirmationView extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ElevatedButton(
-                        onPressed: () => context.go(AppRoutes.activeRide),
+                        onPressed: () => context.go(
+                          AppRoutes.activeRide,
+                          extra: RideModel(
+                            id: state.rideId,
+                            captainId: 'captain_1',
+                            captainName: state.captainName,
+                            captainRating: state.captainRating,
+                            pickupTitle: state.pickupTitle,
+                            pickupLat: state.pickupLat,
+                            pickupLng: state.pickupLng,
+                            dropoffTitle: state.dropoffTitle,
+                            dropoffLat: state.dropoffLat,
+                            dropoffLng: state.dropoffLng,
+                            departureTime: DateTime.now(),
+                            seatPrice: (state.totalFare / (state.seatsBooked > 0 ? state.seatsBooked : 1)),
+                            availableSeats: 0,
+                            status: 'ongoing',
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.success,
                           padding: const EdgeInsets.symmetric(vertical: 14),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/road_routing_service.dart';
+import '../../bookings/logic/request_state.dart';
 import '../logic/ride_details_cubit.dart';
 import '../logic/ride_details_state.dart';
 
@@ -13,8 +14,23 @@ import '../logic/ride_details_state.dart';
 /// Uses RideDetailsCubit for reactive BLoC/Cubit state management.
 class RideDetailsScreen extends StatelessWidget {
   final RideDetailsCubit? cubit;
+  final String? rideId;
+  final String? captainName;
+  final int? fare;
+  final int? seats;
+  final String? pickup;
+  final String? dropoff;
 
-  const RideDetailsScreen({super.key, this.cubit});
+  const RideDetailsScreen({
+    super.key,
+    this.cubit,
+    this.rideId,
+    this.captainName,
+    this.fare,
+    this.seats,
+    this.pickup,
+    this.dropoff,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +41,14 @@ class RideDetailsScreen extends StatelessWidget {
       );
     }
     return BlocProvider(
-      create: (_) => RideDetailsCubit(),
+      create: (_) => RideDetailsCubit(
+        initialRideId: rideId,
+        initialCaptainName: captainName,
+        initialFare: fare,
+        initialSeatsCount: seats,
+        initialPickup: pickup,
+        initialDropoff: dropoff,
+      ),
       child: const _RideDetailsView(),
     );
   }
@@ -39,6 +62,14 @@ class _RideDetailsView extends StatefulWidget {
 }
 
 class _RideDetailsViewState extends State<_RideDetailsView> {
+  static String _formatArabicDigits(String input) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return input.split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join('');
+  }
+
   // Coordinates for the route preview between Maadi and New Cairo
   static const LatLng _pickupPoint = LatLng(29.9602, 31.2569);
   static const LatLng _dropoffPoint = LatLng(30.0240, 31.4720);
@@ -1386,17 +1417,17 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
-                    children: const [
+                    children: [
                       Text(
-                        '٥٠',
-                        style: TextStyle(
+                        _formatArabicDigits(state.totalFare.toString()),
+                        style: const TextStyle(
                           color: Color(0xFF141B2B),
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(width: 4),
-                      Text(
+                      const SizedBox(width: 4),
+                      const Text(
                         'ج.م',
                         style: TextStyle(
                           color: Color(0xFF141B2B),
@@ -1406,6 +1437,17 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                       ),
                     ],
                   ),
+                  if (state.seatsCount > 1) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '(${_formatArabicDigits(state.fare.toString())} ج.م × ${_formatArabicDigits(state.seatsCount.toString())} مقاعد)',
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               // Savings Badge
@@ -1665,22 +1707,32 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
-                  children: const [
+                  children: [
                     Text(
-                      '٥٠',
-                      style: TextStyle(
+                      _formatArabicDigits(state.totalFare.toString()),
+                      style: const TextStyle(
                         color: Color(0xFF141B2B),
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(width: 3),
-                    Text(
+                    const SizedBox(width: 3),
+                    const Text(
                       'ج.م',
                       style: TextStyle(
                         color: Color(0xFF141B2B),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      state.seatsCount == 1
+                          ? '/ مقعد واحد'
+                          : '(${_formatArabicDigits(state.seatsCount.toString())} مقاعد)',
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -1822,9 +1874,21 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                       ),
                     ),
                     onPressed: () {
+                      final state = context.read<RideDetailsCubit>().state;
                       Navigator.of(dialogContext).pop();
                       try {
-                        context.push(AppRoutes.bookingConfirmation);
+                        context.push(
+                          AppRoutes.bookingConfirmation,
+                          extra: RequestState(
+                            rideId: state.rideId,
+                            captainName: state.captainName,
+                            seatsBooked: state.seatsCount,
+                            totalFare: state.totalFare.toDouble(),
+                            pickupTitle: state.pickupLocation,
+                            dropoffTitle: state.dropoffLocation,
+                            paymentMethod: state.paymentMethod == PaymentMethod.cash ? 'cash' : 'wallet',
+                          ),
+                        );
                       } catch (_) {}
                     },
                     child: const Text(

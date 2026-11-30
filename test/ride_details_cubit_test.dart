@@ -47,5 +47,25 @@ void main() {
       cubit.resetBookingStatus();
       expect(cubit.state.isBookingSubmitted, false);
     });
+
+    test('dynamic seat calculation: totalFare = fare * seatsCount', () {
+      final customCubit = RideDetailsCubit(
+        initialFare: 30,
+        initialSeatsCount: 2,
+        initialCaptainName: 'محمود ك.',
+      );
+
+      expect(customCubit.state.fare, 30);
+      expect(customCubit.state.seatsCount, 2);
+      expect(customCubit.state.totalFare, 60);
+
+      customCubit.setSeatsCount(3);
+      expect(customCubit.state.totalFare, 90);
+
+      customCubit.setFare(35);
+      expect(customCubit.state.totalFare, 105);
+
+      customCubit.close();
+    });
   });
 }

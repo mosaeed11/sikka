@@ -14,6 +14,11 @@ class RideRequestsState extends Equatable {
   final int totalCapacity;
   final int currentlyBooked;
   final List<String> confirmedPassengers;
+  final int requestFare;
+  final int requestSeats;
+  final String requestPassengerName;
+  final String requestPickup;
+  final String requestDropoff;
 
   const RideRequestsState({
     this.secondsLeft = 5,
@@ -21,6 +26,11 @@ class RideRequestsState extends Equatable {
     this.totalCapacity = 3,
     this.currentlyBooked = 2,
     this.confirmedPassengers = const ['كريم م.', 'أحمد س.'],
+    this.requestFare = 50,
+    this.requestSeats = 1,
+    this.requestPassengerName = 'عمر خالد',
+    this.requestPickup = 'محطة مترو المعادي (على طريقك تماماً)',
+    this.requestDropoff = 'شارع التسعين - عند الداون تاون',
   });
 
   bool get isAccepted => primaryRequestStatus == RideRequestStatus.accepted;
@@ -34,6 +44,11 @@ class RideRequestsState extends Equatable {
     int? totalCapacity,
     int? currentlyBooked,
     List<String>? confirmedPassengers,
+    int? requestFare,
+    int? requestSeats,
+    String? requestPassengerName,
+    String? requestPickup,
+    String? requestDropoff,
   }) {
     return RideRequestsState(
       secondsLeft: secondsLeft ?? this.secondsLeft,
@@ -41,6 +56,11 @@ class RideRequestsState extends Equatable {
       totalCapacity: totalCapacity ?? this.totalCapacity,
       currentlyBooked: currentlyBooked ?? this.currentlyBooked,
       confirmedPassengers: confirmedPassengers ?? this.confirmedPassengers,
+      requestFare: requestFare ?? this.requestFare,
+      requestSeats: requestSeats ?? this.requestSeats,
+      requestPassengerName: requestPassengerName ?? this.requestPassengerName,
+      requestPickup: requestPickup ?? this.requestPickup,
+      requestDropoff: requestDropoff ?? this.requestDropoff,
     );
   }
 
@@ -51,5 +71,10 @@ class RideRequestsState extends Equatable {
         totalCapacity,
         currentlyBooked,
         confirmedPassengers,
+        requestFare,
+        requestSeats,
+        requestPassengerName,
+        requestPickup,
+        requestDropoff,
       ];
 }

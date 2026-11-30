@@ -212,7 +212,7 @@ class RidesRepo {
       departureTime: DateTime.now().add(const Duration(minutes: 40)),
       totalSeats: 4,
       availableSeats: 3,
-      seatPrice: 50.0,
+      seatPrice: 35.0,
       notes: 'كابتن موثق، نفس الطريق اليومي للعمل',
     ),
   ];

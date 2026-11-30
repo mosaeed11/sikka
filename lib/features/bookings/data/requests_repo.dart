@@ -69,7 +69,7 @@ class RequestsRepo {
         id: requestId,
         rideId: 'ride_1',
         passengerId: 'passenger_1',
-        totalFare: 50.0,
+        totalFare: 45.0,
         status: newStatus,
       );
     }
@@ -104,7 +104,7 @@ class RequestsRepo {
         id: requestId,
         rideId: 'ride_1',
         passengerId: 'passenger_1',
-        totalFare: 50.0,
+        totalFare: 45.0,
         status: newStatus,
       );
     }
@@ -121,7 +121,7 @@ class RequestsRepo {
           passengerName: 'عمر خالد',
           passengerRating: 4.85,
           seatsCount: 1,
-          totalFare: 50.0,
+          totalFare: 45.0,
           paymentMethod: 'cash',
           status: 'pending',
           expiresAt: DateTime.now().add(const Duration(seconds: 10)),

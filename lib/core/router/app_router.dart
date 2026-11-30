@@ -142,7 +142,17 @@ class AppRouter {
       ),
       GoRoute(
         path: AppRoutes.rideDetails,
-        builder: (context, state) => const RideDetailsScreen(),
+        builder: (context, state) {
+          final extraMap = state.extra as Map<String, dynamic>?;
+          return RideDetailsScreen(
+            rideId: extraMap?['rideId'] as String?,
+            captainName: (extraMap?['captainName'] ?? extraMap?['captain']) as String?,
+            fare: extraMap?['fare'] as int?,
+            seats: extraMap?['seats'] as int?,
+            pickup: extraMap?['pickup'] as String?,
+            dropoff: extraMap?['dropoff'] as String?,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.bookingConfirmation,

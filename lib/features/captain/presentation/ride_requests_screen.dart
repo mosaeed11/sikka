@@ -70,7 +70,7 @@ class _RideRequestsView extends StatelessWidget {
                           const SizedBox(height: 16),
 
                           // 4. SECTION 2: Pending / Queued Request Card
-                          _buildPendingQueuedRequestCard(),
+                          _buildPendingQueuedRequestCard(state),
 
                           const SizedBox(height: 16),
 
@@ -743,8 +743,8 @@ class _RideRequestsView extends StatelessWidget {
                     // Fare Amount
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
+                      children: [
+                        const Text(
                           'إجمالي الأجرة المستحقة',
                           style: TextStyle(
                             color: Color(0xFF6B7280),
@@ -752,15 +752,24 @@ class _RideRequestsView extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          '٥٠ ج.م',
-                          style: TextStyle(
+                          '${_toArabicDigits(state.requestFare)} ج.م',
+                          style: const TextStyle(
                             color: Color(0xFF3525CD),
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        if (state.requestSeats > 1)
+                          Text(
+                            '(${_toArabicDigits(state.requestSeats)} مقاعد)',
+                            style: const TextStyle(
+                              color: Color(0xFF6B7280),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                       ],
                     ),
 
@@ -949,7 +958,7 @@ class _RideRequestsView extends StatelessWidget {
   }
 
   /// 4. SECTION 2: Pending / Queued Request Card
-  Widget _buildPendingQueuedRequestCard() {
+  Widget _buildPendingQueuedRequestCard(RideRequestsState state) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1083,9 +1092,9 @@ class _RideRequestsView extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 2),
-                      const Text(
-                        'مقعد واحد • ٥٠ ج.م',
-                        style: TextStyle(
+                      Text(
+                        '${state.requestSeats == 1 ? "مقعد واحد" : "${_toArabicDigits(state.requestSeats)} مقاعد"} • ${_toArabicDigits(state.requestFare)} ج.م',
+                        style: const TextStyle(
                           color: Color(0xFF6B7280),
                           fontSize: 12,
                         ),

@@ -12,13 +12,38 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
   RideDetailsCubit({
     RequestsRepo? requestsRepo,
     RidesRepo? ridesRepo,
+    int? initialFare,
+    int? initialSeatsCount,
+    String? initialRideId,
+    String? initialCaptainName,
+    String? initialPickup,
+    String? initialDropoff,
   })  : _requestsRepo = requestsRepo ?? RequestsRepo(),
         _ridesRepo = ridesRepo ?? RidesRepo(),
-        super(const RideDetailsState());
+        super(RideDetailsState(
+          fare: initialFare ?? 45,
+          seatsCount: initialSeatsCount ?? 1,
+          rideId: initialRideId ?? 'ride_1',
+          captainName: initialCaptainName ?? 'أحمد محمود',
+          pickupLocation: initialPickup ?? 'محطة مترو المعادي (شارع ٩)',
+          dropoffLocation: initialDropoff ?? 'التجمع الخامس (شارع التسعين الجنوبي)',
+        ));
 
   /// Select seat by index (0, 1, etc.)
   void selectSeat(int seatIndex) {
     emit(state.copyWith(selectedSeatIndex: seatIndex));
+  }
+
+  /// Change number of booked seats
+  void setSeatsCount(int count) {
+    if (count < 1) return;
+    emit(state.copyWith(seatsCount: count));
+  }
+
+  /// Update fare per seat
+  void setFare(int fare) {
+    if (fare <= 0) return;
+    emit(state.copyWith(fare: fare));
   }
 
   /// Change preferred payment method (Cash vs Wallet)
@@ -34,10 +59,10 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
   }) async {
     emit(state.copyWith(isBookingSubmitted: true));
     try {
-      final effectiveRideId = rideId ?? 'ride_1';
+      final effectiveRideId = rideId ?? state.rideId;
       final effectivePassengerId =
           passengerId ?? SupabaseConfig.currentUserId ?? 'passenger_live_1';
-      final effectiveSeats = seatsCount ?? 1;
+      final effectiveSeats = seatsCount ?? state.seatsCount;
 
       await _requestsRepo.sendRequest(
         rideId: effectiveRideId,

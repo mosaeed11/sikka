@@ -47,7 +47,7 @@ class RequestModel extends Equatable {
           (map['passenger_rating'] as num?)?.toDouble() ??
           4.85,
       seatsCount: (map['seats_count'] as num?)?.toInt() ?? 1,
-      totalFare: (map['total_fare'] as num?)?.toDouble() ?? 50.0,
+      totalFare: (map['total_fare'] as num?)?.toDouble() ?? 45.0,
       paymentMethod: map['payment_method']?.toString() ?? 'cash',
       status: map['status']?.toString() ?? 'pending',
       expiresAt: map['expires_at'] != null

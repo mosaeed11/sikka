@@ -606,6 +606,7 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
     return _buildStandardRideCard(
       rideId: ride.id,
       captainName: ride.captainName,
+      fare: ride.fare,
       carInfo: '${ride.carModel} • ${ride.carPlate}',
       rating: ride.rating,
       ridesCount: ride.tripsCount,
@@ -1053,9 +1054,13 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                       AppRoutes.rideDetails,
                       extra: {
                         'rideId': ride.id,
+                        'captainName': ride.captainName,
                         'captain': ride.captainName,
-                        'fare': totalFare,
+                        'fare': ride.fare,
                         'seats': widget.seats,
+                        'totalFare': totalFare,
+                        'pickup': ride.pickupLocation,
+                        'dropoff': 'التجمع الخامس (التسعين)',
                       },
                     );
                   } catch (_) {}
@@ -1086,6 +1091,7 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
   Widget _buildStandardRideCard({
     required String rideId,
     required String captainName,
+    int fare = 45,
     required String carInfo,
     required String rating,
     required String ridesCount,
@@ -1384,7 +1390,19 @@ class _MatchingResultsViewState extends State<_MatchingResultsView> {
                 onTap: () {
                   context.read<MatchingResultsCubit>().selectRide(rideId);
                   try {
-                    context.push(AppRoutes.rideDetails);
+                    context.push(
+                      AppRoutes.rideDetails,
+                      extra: {
+                        'rideId': rideId,
+                        'captainName': captainName,
+                        'captain': captainName,
+                        'fare': fare,
+                        'seats': widget.seats,
+                        'totalFare': fare * widget.seats,
+                        'pickup': pickupLocation,
+                        'dropoff': 'التجمع الخامس (التسعين)',
+                      },
+                    );
                   } catch (_) {}
                 },
                 child: Row(

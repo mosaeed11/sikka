@@ -43,6 +43,7 @@ class _CaptainEarningsView extends StatelessWidget {
   }
 
   void _showSettlementModal(BuildContext context) {
+    final state = context.read<CaptainEarningsCubit>().state;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -91,10 +92,10 @@ class _CaptainEarningsView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'المبلغ المطلوب سداده: ٨٥ ج.م عن عمولات رحلات الكاش المحصّلة.',
+                Text(
+                  'المبلغ المطلوب سداده: ${_toArabicDigits(state.outstandingDue)} ج.م عن عمولات رحلات الكاش المحصّلة.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Color(0xFF6B7280),
                     fontSize: 13,
                     height: 1.4,
@@ -164,9 +165,9 @@ class _CaptainEarningsView extends StatelessWidget {
                         ),
                       );
                     },
-                    child: const Text(
-                      'تأكيد وسداد ٨٥ ج.م',
-                      style: TextStyle(
+                    child: Text(
+                      'تأكيد وسداد ${_toArabicDigits(state.outstandingDue)} ج.م',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
