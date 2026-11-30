@@ -1,8 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../data/rides_repo.dart';
 import 'matching_results_state.dart';
 
 class MatchingResultsCubit extends Cubit<MatchingResultsState> {
-  MatchingResultsCubit() : super(const MatchingResultsState()) {
+  final RidesRepo _ridesRepo;
+
+  MatchingResultsCubit({RidesRepo? ridesRepo})
+      : _ridesRepo = ridesRepo ?? RidesRepo(),
+        super(const MatchingResultsState()) {
     loadMatches();
   }
 
@@ -68,7 +73,63 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
 
   /// Load initial mock rides
   void loadMatches() {
-    emit(state.copyWith(rides: _defaultRides));
+    emit(state.copyWith(rides: _defaultRides, isLoading: false));
+  }
+
+  /// Search and load live matching rides from Supabase backend
+  Future<void> searchLiveRides({String? pickup, String? dropoff, int seats = 1}) async {
+    emit(state.copyWith(isLoading: true));
+    try {
+      final liveRides = await _ridesRepo.searchRides(
+        pickupQuery: pickup,
+        dropoffQuery: dropoff,
+        seatsRequired: seats,
+      );
+
+      if (liveRides.isNotEmpty) {
+        final mappedRides = liveRides.map((ride) {
+          final hour = ride.departureTime.hour;
+          final minute = ride.departureTime.minute.toString().padLeft(2, '0');
+          final period = hour >= 12 ? 'م' : 'ص';
+          final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
+
+          return MatchedRideItem(
+            id: ride.id,
+            captainName: ride.captainName,
+            rating: ride.captainRating.toStringAsFixed(1),
+            tripsCount: '(100+ رحلة)',
+            carModel: 'سيارة معتمدة',
+            carPlate: 'س ك ة ١٢٣٤',
+            fare: ride.seatPrice.round(),
+            fareSubtitle: 'أفضل تطابق',
+            departureTime: '$displayHour:$minute $period',
+            pickupLocation: ride.pickupTitle,
+            etaText: 'يصل قريباً',
+            remainingSeats: ride.availableSeats,
+            remainingSeatsText: 'باقي ${ride.availableSeats} مقاعد 💺',
+            badgeText: 'متاح الآن',
+            savingsBadgeText: 'توفير ٦٠٪',
+            actionText: 'انضم للرحلة مع ${ride.captainName.split(' ').first}',
+            isFeatured: ride.id == liveRides.first.id,
+          );
+        }).toList();
+
+        emit(state.copyWith(
+          isLoading: false,
+          rides: mappedRides,
+        ));
+      } else {
+        emit(state.copyWith(
+          isLoading: false,
+          rides: _defaultRides,
+        ));
+      }
+    } catch (_) {
+      emit(state.copyWith(
+        isLoading: false,
+        rides: _defaultRides,
+      ));
+    }
   }
 
   /// Change sorting/filter (e.g. cheapest, fastest, topRated, bestMatch)

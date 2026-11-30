@@ -18,6 +18,12 @@ class SupabaseConfig {
   /// Check whether Supabase client has been successfully initialized
   static bool get isInitialized => _isInitialized;
 
+  /// Current authenticated user ID or null if unauthenticated or uninitialized
+  static String? get currentUserId {
+    if (!_isInitialized) return null;
+    return Supabase.instance.client.auth.currentUser?.id;
+  }
+
   /// Get the active Supabase client instance
   static SupabaseClient get client {
     if (!_isInitialized) {

@@ -25,7 +25,7 @@ class RideModel extends Equatable {
   final DateTime? createdAt;
 
   const RideModel({
-    required this.id,
+    this.id = '',
     required this.captainId,
     this.captainName = 'كابتن سِكّة',
     this.captainAvatar,
