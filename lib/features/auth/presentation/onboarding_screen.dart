@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../logic/onboarding_cubit.dart';
@@ -29,13 +30,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _navigateToLogin() {
+  Future<void> _navigateToLogin() async {
+    await AppPreferences.setOnboardingCompleted(true);
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
   }
 
-  void _navigateToRegister() {
+  Future<void> _navigateToRegister() async {
+    await AppPreferences.setOnboardingCompleted(true);
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const ChooseRoleScreen()),
     );

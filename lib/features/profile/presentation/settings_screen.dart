@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/validators.dart';
+import '../../auth/data/user_model.dart';
+import '../../auth/logic/auth_cubit.dart';
 
 /// Screen: App Settings (إعدادات التطبيق والمظهر)
 /// Figma node id: `21:4207`
@@ -18,9 +22,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _locationOnlyActive = true;
   String _selectedTheme = 'فاتح';
   String _selectedLanguage = 'العربية (مصر)';
+  late String _selectedSeason;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSeason = AppPreferences.season == 'summer' ? 'صيف (مع تكييف ☀️)' : 'شتاء (بدون تكييف ❄️)';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final user = AppPreferences.savedUser ?? AuthCubit.currentUserSession;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -55,6 +68,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 0. Account & Personal Data Hub Card
+              _buildSectionTitle('الحساب والبيانات الشخصية'),
+              _buildCardContainer([
+                _buildClickableRow(
+                  icon: Icons.person_outline_rounded,
+                  title: 'الاسم بالكامل',
+                  value: user?.fullName ?? 'كابتن سِكّة',
+                  onTap: () => _showEditAccountDataModal(user),
+                ),
+                const Divider(height: 1, indent: 48, color: AppColors.border),
+                _buildClickableRow(
+                  icon: Icons.phone_android_rounded,
+                  title: 'رقم الموبايل',
+                  value: user?.phone ?? '01012345678',
+                  onTap: () => _showEditAccountDataModal(user),
+                ),
+                const Divider(height: 1, indent: 48, color: AppColors.border),
+                _buildClickableRow(
+                  icon: Icons.wb_sunny_outlined,
+                  title: 'موسم التسعيرة (التكييف)',
+                  value: _selectedSeason,
+                  onTap: () => _showSeasonModal(),
+                ),
+              ]),
+
+              const SizedBox(height: 18),
+
               // 1. Language & Appearance Hub Card
               _buildSectionTitle('المظهر واللغة'),
               _buildCardContainer([
@@ -416,6 +456,172 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showSeasonModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'اختر موسم التسعيرة الافتراضي',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'يؤثر على احتساب استهلاك التكييف (+10% وقود) في الصيف',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.ac_unit_rounded, color: Color(0xFF38BDF8)),
+                title: const Text('شتاء (بدون تكييف ❄️)', style: TextStyle(fontFamily: 'Cairo')),
+                trailing: _selectedSeason.contains('شتاء')
+                    ? const Icon(Icons.check_circle_rounded, color: AppColors.brandIndigo)
+                    : null,
+                onTap: () async {
+                  await AppPreferences.setSeason('winter');
+                  setState(() => _selectedSeason = 'شتاء (بدون تكييف ❄️)');
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.wb_sunny_rounded, color: Color(0xFFF59E0B)),
+                title: const Text('صيف (مع تكييف ☀️)', style: TextStyle(fontFamily: 'Cairo')),
+                trailing: _selectedSeason.contains('صيف')
+                    ? const Icon(Icons.check_circle_rounded, color: AppColors.brandIndigo)
+                    : null,
+                onTap: () async {
+                  await AppPreferences.setSeason('summer');
+                  setState(() => _selectedSeason = 'صيف (مع تكييف ☀️)');
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showEditAccountDataModal(UserModel? currentUser) {
+    final nameController = TextEditingController(text: currentUser?.fullName ?? '');
+    final phoneController = TextEditingController(text: currentUser?.phone ?? '');
+    String? localError;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text(
+              'تعديل بيانات الحساب الدائمة',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('الاسم بالكامل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      hintText: 'الاسم ثلاثي',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('رقم الموبايل المصري', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: '01012345678',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  if (localError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      localError!,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.error),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary)),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final name = nameController.text.trim();
+                  final phone = phoneController.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(() => localError = 'يرجى إدخال الاسم');
+                    return;
+                  }
+                  if (phone.isNotEmpty && !Validators.isValidEgyptianPhone(phone)) {
+                    setDialogState(() => localError = 'رقم الهاتف غير صحيح. يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015');
+                    return;
+                  }
+                  final base = currentUser ?? const UserModel(id: 'usr_default', fullName: 'مستخدم سِكّة');
+                  final updated = base.copyWith(
+                    fullName: name,
+                    phone: phone.isNotEmpty ? phone : base.phone,
+                  );
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.of(dialogCtx).pop();
+                  await AppPreferences.saveUser(updated);
+                  AuthCubit().updateActiveProfile(fullName: name, phone: phone.isNotEmpty ? phone : null);
+                  if (mounted) {
+                    setState(() {});
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('تم حفظ البيانات بنجاح في الذاكرة الدائمة ✓', style: TextStyle(fontFamily: 'Cairo')),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandIndigo,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+              ),
+            ],
+          ),
         ),
       ),
     );

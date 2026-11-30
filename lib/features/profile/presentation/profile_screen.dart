@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/validators.dart';
 import '../../auth/data/user_model.dart';
 import '../logic/profile_cubit.dart';
 import '../logic/profile_state.dart';
@@ -132,7 +133,7 @@ class _ProfileView extends StatelessWidget {
                       icon: Icons.person_outline_rounded,
                       title: 'تعديل البيانات الشخصية',
                       subtitle: state.user.fullName,
-                      onTap: () => _showEditNameDialog(context, state),
+                      onTap: () => _showEditProfileDialog(context, state),
                     ),
                     _buildActionItem(
                       icon: Icons.verified_user_outlined,
@@ -715,48 +716,100 @@ class _ProfileView extends StatelessWidget {
     );
   }
 
-  void _showEditNameDialog(BuildContext context, ProfileState state) {
-    final controller = TextEditingController(text: state.user.fullName);
+  void _showEditProfileDialog(BuildContext context, ProfileState state) {
+    final nameController = TextEditingController(text: state.user.fullName);
+    final phoneController = TextEditingController(text: state.user.phone ?? '');
+    String? localError;
+
     showDialog(
       context: context,
-      builder: (dialogCtx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text(
-            'تعديل الاسم بالكامل',
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          content: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              hintText: 'الاسم ثلاثي',
-              filled: true,
-              fillColor: AppColors.surfaceSoft,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.border),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text(
+              'تعديل البيانات الشخصية',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('الاسم بالكامل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      hintText: 'الاسم ثلاثي',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('رقم الموبايل المصري', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      hintText: '01012345678',
+                      filled: true,
+                      fillColor: AppColors.surfaceSoft,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                  ),
+                  if (localError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      localError!,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.error),
+                    ),
+                  ],
+                ],
               ),
             ),
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogCtx).pop();
-                context.read<ProfileCubit>().updateFullName(controller.text);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandIndigo,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textSecondary)),
               ),
-              child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
-            ),
-          ],
+              ElevatedButton(
+                onPressed: () {
+                  final name = nameController.text.trim();
+                  final phone = phoneController.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(() => localError = 'يرجى إدخال الاسم');
+                    return;
+                  }
+                  if (phone.isNotEmpty && !Validators.isValidEgyptianPhone(phone)) {
+                    setDialogState(() => localError = 'رقم الهاتف غير صحيح. يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015');
+                    return;
+                  }
+                  Navigator.of(dialogCtx).pop();
+                  context.read<ProfileCubit>().updateProfile(
+                    fullName: name,
+                    phone: phone.isNotEmpty ? phone : null,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandIndigo,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+              ),
+            ],
+          ),
         ),
       ),
     );

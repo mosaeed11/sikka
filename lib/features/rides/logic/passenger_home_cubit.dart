@@ -46,9 +46,24 @@ class PassengerHomeCubit extends Cubit<PassengerHomeState> {
     emit(state.copyWith(currentNavIndex: index));
   }
 
+  /// Update pickup starting point query text
+  void updatePickupQuery(String query) {
+    emit(state.copyWith(pickupQuery: query));
+  }
+
   /// Update destination search query text
   void updateDestinationQuery(String query) {
     emit(state.copyWith(destinationQuery: query));
+  }
+
+  /// Swap pickup and destination locations
+  void swapQueries() {
+    final currentPickup = state.pickupQuery;
+    final currentDest = state.destinationQuery.isEmpty ? 'التجمع الخامس — كونكورد بلازا' : state.destinationQuery;
+    emit(state.copyWith(
+      pickupQuery: currentDest,
+      destinationQuery: currentPickup,
+    ));
   }
 
   /// Select one of the quick destination chips (e.g., 'التجمع الخامس', 'القرية الذكية')

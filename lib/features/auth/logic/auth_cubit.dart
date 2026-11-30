@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../data/auth_repo.dart';
 import '../data/user_model.dart';
 import 'auth_state.dart';
@@ -17,12 +18,16 @@ class AuthCubit extends Cubit<AuthState> {
   AuthCubit({AuthRepo? authRepo})
       : _authRepo = authRepo ?? AuthRepo(),
         super(
-          currentUserSession != null
-              ? AuthState(status: AuthStatus.authenticated, user: currentUserSession)
+          (currentUserSession ?? AppPreferences.savedUser) != null
+              ? AuthState(status: AuthStatus.authenticated, user: currentUserSession ?? AppPreferences.savedUser)
               : const AuthState(status: AuthStatus.unauthenticated),
-        );
+        ) {
+    if (currentUserSession == null && AppPreferences.savedUser != null) {
+      currentUserSession = AppPreferences.savedUser;
+    }
+  }
 
-  /// Register new user and save to Supabase + active session
+  /// Register new user and save to Supabase + active session + persistent preferences
   Future<UserModel> register({
     required String fullName,
     required String phone,
@@ -30,20 +35,17 @@ class AuthCubit extends Cubit<AuthState> {
     String role = 'passenger',
   }) async {
     emit(state.copyWith(status: AuthStatus.loading));
+    UserModel user;
     try {
-      final user = await _authRepo.signUp(
+      user = await _authRepo.signUp(
         phone: phone,
         password: password,
         fullName: fullName,
         role: role,
       );
-
-      currentUserSession = user;
-      emit(state.copyWith(status: AuthStatus.authenticated, user: user));
-      return user;
     } catch (e) {
       // In offline/preview fallback mode, create and persist locally
-      final fallbackUser = UserModel(
+      user = UserModel(
         id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
         fullName: fullName,
         phone: phone,
@@ -51,41 +53,46 @@ class AuthCubit extends Cubit<AuthState> {
         rating: 5.0,
         totalRides: 0,
       );
-      currentUserSession = fallbackUser;
-      emit(state.copyWith(status: AuthStatus.authenticated, user: fallbackUser));
-      return fallbackUser;
     }
+
+    currentUserSession = user;
+    await AppPreferences.saveUser(user);
+    await AppPreferences.setOnboardingCompleted(true);
+    emit(state.copyWith(status: AuthStatus.authenticated, user: user));
+    return user;
   }
 
-  /// Sign in existing user
+  /// Sign in existing user and persist session
   Future<UserModel> login({
     required String phone,
     required String password,
   }) async {
     emit(state.copyWith(status: AuthStatus.loading));
+    UserModel user;
     try {
-      final user = await _authRepo.signIn(phone: phone, password: password);
-      currentUserSession = user;
-      emit(state.copyWith(status: AuthStatus.authenticated, user: user));
-      return user;
+      user = await _authRepo.signIn(phone: phone, password: password);
     } catch (e) {
-      final fallbackUser = UserModel(
-        id: 'usr_${phone.hashCode.abs()}',
-        fullName: currentUserSession?.fullName ?? 'كابتن سِكّة',
+      final cached = AppPreferences.savedUser ?? currentUserSession;
+      user = UserModel(
+        id: cached?.id ?? 'usr_${phone.hashCode.abs()}',
+        fullName: cached?.fullName ?? 'كابتن سِكّة',
         phone: phone,
-        role: currentUserSession?.role ?? 'passenger',
-        rating: 4.9,
+        role: cached?.role ?? 'passenger',
+        rating: cached?.rating ?? 4.9,
       );
-      currentUserSession = fallbackUser;
-      emit(state.copyWith(status: AuthStatus.authenticated, user: fallbackUser));
-      return fallbackUser;
     }
+
+    currentUserSession = user;
+    await AppPreferences.saveUser(user);
+    await AppPreferences.setOnboardingCompleted(true);
+    emit(state.copyWith(status: AuthStatus.authenticated, user: user));
+    return user;
   }
 
-  /// Update active profile
+  /// Update active profile and persist immediately
   void updateActiveProfile({String? fullName, String? phone, String? avatarUrl, String? role}) {
-    if (state.user == null && currentUserSession == null) return;
-    final base = state.user ?? currentUserSession!;
+    if (state.user == null && currentUserSession == null && AppPreferences.savedUser == null) return;
+    final base = state.user ?? currentUserSession ?? AppPreferences.savedUser!;
     final updated = UserModel(
       id: base.id,
       fullName: fullName ?? base.fullName,
@@ -100,12 +107,14 @@ class AuthCubit extends Cubit<AuthState> {
     );
 
     currentUserSession = updated;
+    AppPreferences.saveUser(updated);
     emit(state.copyWith(user: updated));
   }
 
   /// Sign out
   Future<void> signOut() async {
     await _authRepo.signOut();
+    await AppPreferences.clearUser();
     currentUserSession = null;
     emit(const AuthState(status: AuthStatus.unauthenticated));
   }

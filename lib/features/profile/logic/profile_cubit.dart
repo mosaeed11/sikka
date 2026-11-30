@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../auth/data/user_model.dart';
 import '../../auth/logic/auth_cubit.dart';
 import '../data/profile_repo.dart';
@@ -13,6 +14,7 @@ class ProfileCubit extends Cubit<ProfileState> {
           ProfileState(
             user: initialUser ??
                 AuthCubit.currentUserSession ??
+                AppPreferences.savedUser ??
                 const UserModel(
                   id: 'user_01',
                   fullName: 'محمد سعيد',
@@ -23,12 +25,12 @@ class ProfileCubit extends Cubit<ProfileState> {
                   totalRides: 54,
                   status: 'active',
                 ),
-            isCaptainMode: (initialUser ?? AuthCubit.currentUserSession)?.isCaptain ?? false,
+            isCaptainMode: (initialUser ?? AuthCubit.currentUserSession ?? AppPreferences.savedUser)?.isCaptain ?? false,
           ),
         );
 
   /// Toggle role between passenger and captain
-  void toggleRole() {
+  Future<void> toggleRole() async {
     final nextMode = !state.isCaptainMode;
     final updatedRole = nextMode ? 'captain' : 'passenger';
     final updatedUser = UserModel(
@@ -44,6 +46,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     );
 
     AuthCubit().updateActiveProfile(role: updatedRole);
+    await AppPreferences.saveUser(updatedUser);
 
     emit(state.copyWith(
       isCaptainMode: nextMode,
@@ -54,45 +57,63 @@ class ProfileCubit extends Cubit<ProfileState> {
     ));
   }
 
+  /// Update full profile data (Full Name and Egyptian Mobile Phone)
+  Future<void> updateProfile({String? fullName, String? phone}) async {
+    final newName = fullName?.trim() ?? state.user.fullName;
+    final newPhone = phone?.trim() ?? state.user.phone;
+    if (newName.isEmpty) return;
+
+    emit(state.copyWith(isLoading: true));
+
+    final updatedUser = UserModel(
+      id: state.user.id,
+      fullName: newName,
+      phone: newPhone,
+      email: state.user.email,
+      role: state.user.role,
+      avatarUrl: state.user.avatarUrl,
+      rating: state.user.rating,
+      totalRides: state.user.totalRides,
+      status: state.user.status,
+    );
+
+    // Save persistently to SharedPreferences
+    await AppPreferences.saveUser(updatedUser);
+
+    // Update in-memory session
+    AuthCubit().updateActiveProfile(
+      fullName: newName,
+      phone: newPhone,
+    );
+
+    try {
+      await _profileRepo.updateProfile(
+        userId: state.user.id,
+        fullName: newName,
+        phone: newPhone,
+      );
+    } catch (_) {}
+
+    emit(state.copyWith(
+      user: updatedUser,
+      isLoading: false,
+      message: 'تم حفظ البيانات بنجاح',
+    ));
+  }
+
   /// Update full name
   Future<void> updateFullName(String newName) async {
-    if (newName.trim().isEmpty) return;
-    emit(state.copyWith(isLoading: true));
-    try {
-      final updated = await _profileRepo.updateProfile(
-        userId: state.user.id,
-        fullName: newName.trim(),
-      );
-      AuthCubit().updateActiveProfile(fullName: newName.trim());
-      emit(state.copyWith(
-        user: updated,
-        isLoading: false,
-        message: 'تم تحديث الاسم بنجاح',
-      ));
-    } catch (_) {
-      // Fallback local update
-      final updatedUser = UserModel(
-        id: state.user.id,
-        fullName: newName.trim(),
-        phone: state.user.phone,
-        email: state.user.email,
-        role: state.user.role,
-        avatarUrl: state.user.avatarUrl,
-        rating: state.user.rating,
-        totalRides: state.user.totalRides,
-        status: state.user.status,
-      );
-      AuthCubit().updateActiveProfile(fullName: newName.trim());
-      emit(state.copyWith(
-        user: updatedUser,
-        isLoading: false,
-        message: 'تم حفظ الاسم بنجاح',
-      ));
-    }
+    await updateProfile(fullName: newName);
+  }
+
+  /// Update phone number
+  Future<void> updatePhone(String newPhone) async {
+    await updateProfile(phone: newPhone);
   }
 
   /// Logout
-  void logout() {
+  Future<void> logout() async {
+    await AppPreferences.clearUser();
     AuthCubit().signOut();
     emit(state.copyWith(
       message: 'تم تسجيل الخروج بنجاح',

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
+import 'sikka_pricing_calculator.dart';
 
 class EgyptianLocation {
   final String title;
@@ -136,13 +137,14 @@ abstract class EgyptianLocations {
     return minutes < 10 ? 10 : minutes;
   }
 
-  /// Suggested fair seat price in EGP based on distance
-  static int calculateSuggestedFare(double km) {
-    if (km <= 5) return 25;
-    // 15 EGP base + 1.25 EGP per km
-    final fare = 15 + (km * 1.25).round();
-    // Round to nearest 5
-    return ((fare + 2) ~/ 5) * 5;
+  /// Suggested fair seat price in EGP based on distance using Sikka economic formula
+  static int calculateSuggestedFare(double km, {bool isSummer = false}) {
+    if (km <= 0) return 15;
+    final fare = SikkaPricingCalculator.calculateFare(
+      distanceKm: km,
+      season: isSummer ? SikkaSeason.summer : SikkaSeason.winter,
+    );
+    return fare.round();
   }
 
   static double _deg2rad(double deg) => deg * (math.pi / 180.0);

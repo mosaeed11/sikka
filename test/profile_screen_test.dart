@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sikka/core/storage/app_preferences.dart';
 import 'package:sikka/features/auth/data/user_model.dart';
 import 'package:sikka/features/auth/logic/auth_cubit.dart';
 import 'package:sikka/features/profile/logic/profile_cubit.dart';
 import 'package:sikka/features/profile/presentation/profile_screen.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppPreferences.init();
     AuthCubit.resetSession();
   });
 
@@ -33,15 +37,15 @@ void main() {
       cubit.close();
     });
 
-    test('toggleRole switches between passenger and captain mode', () {
+    test('toggleRole switches between passenger and captain mode', () async {
       final cubit = ProfileCubit();
       expect(cubit.state.isCaptainMode, false);
 
-      cubit.toggleRole();
+      await cubit.toggleRole();
       expect(cubit.state.isCaptainMode, true);
       expect(cubit.state.user.role, 'captain');
 
-      cubit.toggleRole();
+      await cubit.toggleRole();
       expect(cubit.state.isCaptainMode, false);
       expect(cubit.state.user.role, 'passenger');
       cubit.close();

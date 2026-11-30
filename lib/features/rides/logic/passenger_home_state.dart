@@ -68,6 +68,7 @@ class PreviousRideInfo extends Equatable {
 /// State for Passenger HomeScreen
 class PassengerHomeState extends Equatable {
   final int currentNavIndex;
+  final String pickupQuery;
   final String destinationQuery;
   final String selectedQuickChip;
   final UpcomingRideInfo? upcomingRide;
@@ -77,6 +78,7 @@ class PassengerHomeState extends Equatable {
 
   const PassengerHomeState({
     this.currentNavIndex = 0,
+    this.pickupQuery = 'المعادي — محطة المترو',
     this.destinationQuery = '',
     this.selectedQuickChip = '',
     this.upcomingRide,
@@ -87,6 +89,7 @@ class PassengerHomeState extends Equatable {
 
   PassengerHomeState copyWith({
     int? currentNavIndex,
+    String? pickupQuery,
     String? destinationQuery,
     String? selectedQuickChip,
     UpcomingRideInfo? upcomingRide,
@@ -96,6 +99,7 @@ class PassengerHomeState extends Equatable {
   }) {
     return PassengerHomeState(
       currentNavIndex: currentNavIndex ?? this.currentNavIndex,
+      pickupQuery: pickupQuery ?? this.pickupQuery,
       destinationQuery: destinationQuery ?? this.destinationQuery,
       selectedQuickChip: selectedQuickChip ?? this.selectedQuickChip,
       upcomingRide: upcomingRide ?? this.upcomingRide,
@@ -108,6 +112,7 @@ class PassengerHomeState extends Equatable {
   @override
   List<Object?> get props => [
         currentNavIndex,
+        pickupQuery,
         destinationQuery,
         selectedQuickChip,
         upcomingRide,

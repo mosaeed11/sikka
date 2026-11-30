@@ -116,7 +116,15 @@ class AppRouter {
       ),
       GoRoute(
         path: AppRoutes.requestRide,
-        builder: (context, state) => const RequestRideScreen(),
+        builder: (context, state) {
+          final extraMap = state.extra as Map<String, dynamic>?;
+          final pickup = extraMap?['pickup'] as String?;
+          final dropoff = extraMap?['dropoff'] as String?;
+          return RequestRideScreen(
+            initialPickup: pickup,
+            initialDropoff: dropoff,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.matchingResults,

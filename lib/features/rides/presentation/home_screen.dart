@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/egyptian_locations.dart';
 import '../../auth/logic/auth_cubit.dart';
 import '../logic/passenger_home_cubit.dart';
 import '../logic/passenger_home_state.dart';
@@ -432,46 +433,74 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                         const SizedBox(width: 12),
                         // Label & Value
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'موقع الانطلاق',
-                                style: TextStyle(
-                                  color: Color(0xFF6B7280),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                          child: InkWell(
+                            onTap: () => _showPickupPickerModal(context),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'موقع الانطلاق',
+                                  style: TextStyle(
+                                    color: Color(0xFF6B7280),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'المعادي — محطة المترو',
-                                style: TextStyle(
-                                  color: Color(0xFF141B2B),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
+                                const SizedBox(height: 2),
+                                Text(
+                                  state.pickupQuery,
+                                  style: const TextStyle(
+                                    color: Color(0xFF141B2B),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
+                        // Swap button
+                        IconButton(
+                          icon: const Icon(Icons.swap_vert_rounded, color: Color(0xFF3525CD), size: 18),
+                          tooltip: 'تبديل',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () {
+                            context.read<PassengerHomeCubit>().swapQueries();
+                          },
+                        ),
+                        const SizedBox(width: 8),
                         // GPS Location Action Button
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 4,
+                        InkWell(
+                          onTap: () {
+                            context.read<PassengerHomeCubit>().updatePickupQuery('المعادي — محطة المترو');
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم تحديد موقعك الحالي 📍', style: TextStyle(fontFamily: 'Cairo')),
+                                duration: Duration(seconds: 1),
                               ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.my_location_rounded,
-                            color: Color(0xFF4F46E5),
-                            size: 16,
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.my_location_rounded,
+                              color: Color(0xFF4F46E5),
+                              size: 16,
+                            ),
                           ),
                         ),
                       ],
@@ -605,7 +634,13 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  context.push(AppRoutes.requestRide);
+                  context.push(
+                    AppRoutes.requestRide,
+                    extra: {
+                      'pickup': state.pickupQuery,
+                      'dropoff': state.destinationQuery.isEmpty ? 'التجمع الخامس — كونكورد بلازا' : state.destinationQuery,
+                    },
+                  );
                 },
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1435,6 +1470,99 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
           ],
         ),
       ),
+    );
+  }
+
+  void _showPickupPickerModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        String filter = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final filtered = EgyptianLocations.all.where((loc) {
+              if (filter.isEmpty) return true;
+              return loc.title.contains(filter) || loc.area.contains(filter);
+            }).toList();
+
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'اختر نقطة الانطلاق',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF141B2B),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      onChanged: (val) => setSheetState(() => filter = val.trim()),
+                      decoration: InputDecoration(
+                        hintText: 'ابحث عن المنطقة أو المحطة (المعادي، التجمع...)',
+                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF3525CD)),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.45),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final loc = filtered[index];
+                          return ListTile(
+                            leading: const Icon(Icons.location_on_rounded, color: Color(0xFF3525CD)),
+                            title: Text(loc.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            subtitle: Text(loc.area, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            onTap: () {
+                              context.read<PassengerHomeCubit>().updatePickupQuery(loc.title);
+                              Navigator.pop(ctx);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

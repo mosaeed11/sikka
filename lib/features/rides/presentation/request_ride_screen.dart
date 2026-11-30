@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/egyptian_locations.dart';
+import '../../../core/utils/sikka_pricing_calculator.dart';
 import '../logic/request_ride_cubit.dart';
 import '../logic/request_ride_state.dart';
 
@@ -14,8 +15,15 @@ import '../logic/request_ride_state.dart';
 /// Uses RequestRideCubit for reactive BLoC/Cubit state management.
 class RequestRideScreen extends StatelessWidget {
   final RequestRideCubit? cubit;
+  final String? initialPickup;
+  final String? initialDropoff;
 
-  const RequestRideScreen({super.key, this.cubit});
+  const RequestRideScreen({
+    super.key,
+    this.cubit,
+    this.initialPickup,
+    this.initialDropoff,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +34,10 @@ class RequestRideScreen extends StatelessWidget {
       );
     }
     return BlocProvider(
-      create: (_) => RequestRideCubit(),
+      create: (_) => RequestRideCubit(
+        initialPickup: initialPickup,
+        initialDropoff: initialDropoff,
+      ),
       child: const _RequestRideView(),
     );
   }
@@ -386,9 +397,9 @@ class _RequestRideViewState extends State<_RequestRideView> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'محطة مترو المعادي — وفرنا وقت الكابتن ومنعنا الدخول في شوارع ضيقة لسلاسة السِكّة.',
-                    style: TextStyle(
+                  Text(
+                    state.walkingAdvice,
+                    style: const TextStyle(
                       color: Color(0xFF464555),
                       fontSize: 12,
                       height: 1.4,
@@ -552,6 +563,9 @@ class _RequestRideViewState extends State<_RequestRideView> {
               options: MapOptions(
                 initialCenter: centerPoint,
                 initialZoom: 11.2,
+                onTap: (tapPosition, point) {
+                  context.read<RequestRideCubit>().updatePinLocation(point);
+                },
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.drag | InteractiveFlag.pinchZoom,
                 ),
@@ -824,6 +838,117 @@ class _RequestRideViewState extends State<_RequestRideView> {
                     Icons.my_location_rounded,
                     color: Color(0xFF3525CD),
                     size: 18,
+                  ),
+                ),
+              ),
+            ),
+
+            // Top Left Floating Pin Target Selector & Season Switcher
+            Positioned(
+              top: 10,
+              left: 10,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(9999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 6,
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(9999),
+                      onTap: () => context.read<RequestRideCubit>().setPinTarget(PinTarget.pickup),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: state.activePinTarget.isPickup ? const Color(0xFF3525CD) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9999),
+                        ),
+                        child: Text(
+                          '📍 الانطلاق',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: state.activePinTarget.isPickup ? Colors.white : const Color(0xFF141B2B),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(9999),
+                      onTap: () => context.read<RequestRideCubit>().setPinTarget(PinTarget.dropoff),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: state.activePinTarget.isDropoff ? const Color(0xFF141B2B) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9999),
+                        ),
+                        child: Text(
+                          '🏁 الوصول',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: state.activePinTarget.isDropoff ? Colors.white : const Color(0xFF141B2B),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(9999),
+                      onTap: () => context.read<RequestRideCubit>().toggleSeason(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(9999),
+                        ),
+                        child: Text(
+                          state.isSummerSeason ? '☀️' : '❄️',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Bottom Center Pin Placement Helper
+            Positioned(
+              bottom: 10,
+              right: 50,
+              left: 50,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(9999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    '📌 انقر على الخريطة لتحديد دبوس ${state.activePinTarget.labelArabic}',
+                    style: const TextStyle(
+                      color: Color(0xFF3525CD),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -1283,6 +1408,70 @@ class _RequestRideViewState extends State<_RequestRideView> {
             ],
           ),
 
+          const SizedBox(height: 8),
+
+          // Fare & Pricing Breakdown Action Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${_formatArabicDigits(state.farePerSeat.toString())} ج.م',
+                      style: const TextStyle(
+                        color: Color(0xFF3525CD),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        '/ مقعد ${state.isSummerSeason ? "(صيف ☀️)" : "(شتاء ❄️)"}',
+                        style: const TextStyle(
+                          color: Color(0xFF6B7280),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => _showPricingBreakdownModal(context, state),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.calculate_outlined, color: Color(0xFF3525CD), size: 14),
+                      SizedBox(width: 4),
+                      Text(
+                        'تفاصيل الحسبة ℹ️',
+                        style: TextStyle(
+                          color: Color(0xFF3525CD),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
           const SizedBox(height: 12),
 
           // Primary CTA Button
@@ -1483,5 +1672,119 @@ class _RequestRideViewState extends State<_RequestRideView> {
           },
         );
       },
+    );
+  }
+
+  String _formatArabicDigits(String input) {
+    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return input.split('').map((char) {
+      final index = int.tryParse(char);
+      return index != null ? arabicDigits[index] : char;
+    }).join('');
+  }
+
+  void _showPricingBreakdownModal(BuildContext context, RequestRideState state) {
+    final breakdown = state.fareBreakdown ?? SikkaPricingCalculator.calculateBreakdown(
+      distanceKm: 24,
+      season: state.isSummerSeason ? SikkaSeason.summer : SikkaSeason.winter,
+      passengerCount: state.passengerCount,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '🚗 تفاصيل الحسبة الاقتصادية العادلة لسِكّة',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF141B2B),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  children: [
+                    _buildBreakdownRow('سعر بنزين 92 الرسمي', '22.25 جنيه / لتر'),
+                    _buildBreakdownRow('معدل استهلاك السيارة', '12 كم / لتر'),
+                    _buildBreakdownRow('تكلفة البنزين الفعلي / كم', '${breakdown.fuelCostPerKm} ج/كم'),
+                    _buildBreakdownRow('تكلفة الصيانة والإهلاك / كم', '0.70 ج/كم'),
+                    _buildBreakdownRow('إجمالي تكلفة السيارة / كم', '${breakdown.totalCarCostPerKm} ج/كم'),
+                    _buildBreakdownRow('حافز / ربح الكابتن (+20%)', '+${breakdown.driverIncentiveTrip} ج.م'),
+                    _buildBreakdownRow('الموسم والتكييف', state.isSummerSeason ? '☀️ صيف (+10% وقود تكييف)' : '❄️ شتاء (بدون تكييف)'),
+                    _buildBreakdownRow('التقسيم على الركاب', '${state.passengerCount} ركاب (${breakdown.costPerPassengerBeforeCommission} ج/راكب)'),
+                    _buildBreakdownRow('عمولة المنصة التطويرية (10%)', '${breakdown.platformCommission} ج.م'),
+                    const Divider(height: 16),
+                    _buildBreakdownRow('الأجرة العادلة المقترحة للمقعد', '${breakdown.finalPassengerFare.round()} جنيه', isBold: true, highlight: true),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                '• 90% من إجمالي المبلغ يذهب مباشرة للكابتن لتغطية البنزين والصيانة وربح الرحلة.\n• 10% فقط عمولة المنصة لتشغيل وتطوير سِكّة.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF6B7280), height: 1.5),
+              ),
+              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreakdownRow(String label, String value, {bool isBold = false, bool highlight = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              color: highlight ? const Color(0xFF3525CD) : const Color(0xFF464555),
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              color: highlight ? const Color(0xFF3525CD) : const Color(0xFF141B2B),
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
