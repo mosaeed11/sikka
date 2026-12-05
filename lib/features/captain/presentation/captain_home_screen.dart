@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../logic/captain_home_cubit.dart';
 import '../logic/captain_home_state.dart';
 
@@ -182,7 +184,14 @@ class _CaptainHomeView extends StatelessWidget {
               // Switch to Passenger Button
               InkWell(
                 borderRadius: BorderRadius.circular(9999),
-                onTap: () {
+                onTap: () async {
+                  final user = AppPreferences.savedUser ?? AuthCubit.currentUserSession;
+                  if (user != null) {
+                    final updated = user.copyWith(role: 'passenger');
+                    await AppPreferences.saveUser(updated);
+                    AuthCubit.currentUserSession = updated;
+                  }
+                  if (!context.mounted) return;
                   try {
                     context.go(AppRoutes.passengerHome);
                   } catch (_) {
@@ -424,9 +433,12 @@ class _CaptainHomeView extends StatelessWidget {
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () {
+                      onTap: () async {
                         try {
-                          context.push(AppRoutes.createRide);
+                          await context.push(AppRoutes.createRide);
+                          if (context.mounted) {
+                            context.read<CaptainHomeCubit>().loadCaptainData();
+                          }
                         } catch (_) {}
                       },
                       child: Padding(
@@ -1453,11 +1465,14 @@ class _CaptainHomeView extends StatelessWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () {
+      onTap: () async {
         context.read<CaptainHomeCubit>().selectNavTab(index);
         if (index == 1) {
           try {
-            context.push(AppRoutes.myRides);
+            await context.push(AppRoutes.myRides, extra: true);
+            if (context.mounted) {
+              context.read<CaptainHomeCubit>().loadCaptainData();
+            }
           } catch (_) {}
         } else if (index == 2) {
           try {

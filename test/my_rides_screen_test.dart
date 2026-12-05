@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sikka/features/rides/data/ride_model.dart';
+import 'package:sikka/features/rides/data/rides_repo.dart';
 import 'package:sikka/features/rides/logic/my_rides_cubit.dart';
 import 'package:sikka/features/rides/logic/my_rides_state.dart';
 import 'package:sikka/features/rides/presentation/my_rides_screen.dart';
 
 void main() {
+  setUp(() {
+    RidesRepo.resetDynamicRegistry();
+  });
+
+  tearDown(() {
+    RidesRepo.resetDynamicRegistry();
+  });
   final testUpcoming = [
     RideModel(
       id: 'ride_active_01',
@@ -74,14 +82,38 @@ void main() {
       cubit.close();
     });
 
-    test('cancelRide removes ride from upcoming', () {
+    test('cancelRide removes ride from upcoming', () async {
       final cubit = MyRidesCubit(
         initialUpcoming: testUpcoming,
         initialCompleted: testCompleted,
       );
       final initialCount = cubit.state.upcomingRides.length;
-      cubit.cancelRide('ride_active_01');
+      await cubit.cancelRide('ride_active_01');
       expect(cubit.state.upcomingRides.length, initialCount - 1);
+      cubit.close();
+    });
+
+    test('captain created ride loads automatically in MyRidesCubit', () async {
+      final repo = RidesRepo();
+      await repo.createRide(RideModel(
+        id: 'capt_ride_1',
+        captainId: 'captain_1',
+        captainName: 'كابتن كريم',
+        pickupTitle: 'المعادي',
+        pickupLat: 29.96,
+        pickupLng: 31.25,
+        dropoffTitle: 'التجمع الخامس',
+        dropoffLat: 30.01,
+        dropoffLng: 31.42,
+        departureTime: DateTime.now().add(const Duration(hours: 2)),
+        seatPrice: 50,
+      ));
+
+      final cubit = MyRidesCubit(isCaptain: true);
+      await cubit.loadUserRides(userId: 'captain_1', asCaptain: true);
+
+      expect(cubit.state.upcomingRides.length, 1);
+      expect(cubit.state.upcomingRides.first.pickupTitle, 'المعادي');
       cubit.close();
     });
   });
@@ -108,10 +140,11 @@ void main() {
       cubit.close();
     });
 
-    testWidgets('renders empty state when no rides exist', (tester) async {
+    testWidgets('renders passenger empty state when no rides exist', (tester) async {
       final cubit = MyRidesCubit(
         initialUpcoming: [],
         initialCompleted: [],
+        isCaptain: false,
       );
 
       await tester.pumpWidget(
@@ -124,6 +157,28 @@ void main() {
       expect(find.text('سجل رحلاتي'), findsOneWidget);
       expect(find.text('لا توجد رحلات مجدولة حالياً'), findsOneWidget);
       expect(find.text('دور على رحلة في سِكّتك'), findsOneWidget);
+
+      cubit.close();
+    });
+
+    testWidgets('renders captain empty state with create ride CTA when captain has no rides', (tester) async {
+      final cubit = MyRidesCubit(
+        initialUpcoming: [],
+        initialCompleted: [],
+        isCaptain: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MyRidesScreen(cubit: cubit, isCaptain: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('سجل رحلاتي'), findsOneWidget);
+      expect(find.text('لا توجد رحلات منشورة حالياً'), findsOneWidget);
+      expect(find.text('اعمل رحلة جديدة'), findsOneWidget);
+      expect(find.text('دور على رحلة في سِكّتك'), findsNothing);
 
       cubit.close();
     });

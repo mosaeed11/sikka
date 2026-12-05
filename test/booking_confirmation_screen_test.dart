@@ -138,7 +138,7 @@ void main() {
       expect(find.text('ثوانٍ'), findsOneWidget);
 
       // Captain Card details
-      expect(find.text('أحمد محمود'), findsOneWidget);
+      expect(find.text('كابتن سِكّة'), findsOneWidget);
       expect(find.textContaining('هيونداي إلنترا'), findsOneWidget);
       expect(find.text('أ ب ج ٥٤٣٢'), findsOneWidget);
 

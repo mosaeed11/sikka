@@ -1,36 +1,24 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/storage/app_preferences.dart';
+import '../../../core/utils/arabic_numbers.dart';
 import '../../auth/logic/auth_cubit.dart';
 import '../../wallet/data/wallet_repo.dart';
 import 'captain_earnings_state.dart';
 
-/// Cubit for Screen 8: Captain Earnings & Wallet (إيراداتي ومحفظتي وعمولة سكة 10%)
+/// Cubit for Captain Earnings & Wallet (إيراداتي ومحفظتي وعمولة سكة 10%)
 class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
   final WalletRepo _walletRepo;
 
-  CaptainEarningsCubit({WalletRepo? walletRepo})
+  CaptainEarningsCubit({WalletRepo? walletRepo, CaptainEarningsState? initialState})
       : _walletRepo = walletRepo ?? WalletRepo(),
-        super(const CaptainEarningsState()) {
-    loadEarnings();
-  }
-
-  String _toArabicDigits(int value) {
-    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    final s = value.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final digit = int.tryParse(s[i]);
-      if (digit != null) {
-        buffer.write(arabic[digit]);
-      } else {
-        buffer.write(s[i]);
-      }
+        super(initialState ?? const CaptainEarningsState()) {
+    if (initialState == null) {
+      loadEarnings();
     }
-    return buffer.toString();
   }
 
-  /// Load earnings and balance from Supabase backend
+  /// Load earnings, balance, and transactions from Supabase backend
   Future<void> loadEarnings({String? captainId}) async {
     try {
       final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
@@ -39,19 +27,27 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
       if (effectiveCaptainId.isEmpty) return;
 
       final balanceData = await _walletRepo.getCaptainBalance(effectiveCaptainId);
+      final txs = await _walletRepo.getRecentTransactions(effectiveCaptainId);
+      if (isClosed) return;
 
       final outstanding = (balanceData['outstanding_due'] as num?)?.round() ?? 0;
       final totalEarned = (balanceData['total_earned'] as num?)?.round() ?? 0;
       final creditLimit = (balanceData['credit_limit'] as num?)?.round() ?? 500;
       final gross = totalEarned > 0 ? (totalEarned / 0.9).round() : 0;
       final fee = gross - totalEarned;
+      final rideCollections = txs.where((t) => t.type == 'ride_collection').toList();
+      final ridesCount = rideCollections.length;
+      final avg = ridesCount > 0 ? (totalEarned / ridesCount).round() : 0;
 
       emit(state.copyWith(
         outstandingDue: outstanding,
         creditLimit: creditLimit,
-        netEarnings: _toArabicDigits(totalEarned),
-        grossRevenue: _toArabicDigits(gross),
-        platformFee: fee > 0 ? '-${_toArabicDigits(fee)}' : '٠',
+        netEarnings: toArabicDigits(totalEarned),
+        grossRevenue: toArabicDigits(gross),
+        platformFee: fee > 0 ? '-${toArabicDigits(fee)}' : '٠',
+        completedRidesCount: ridesCount,
+        averagePerRide: toArabicDigits(avg),
+        recentTransactions: txs,
       ));
     } catch (_) {
       // Keep clean defaults
@@ -90,11 +86,11 @@ class CaptainEarningsCubit extends Cubit<CaptainEarningsState> {
         );
       }
     } catch (_) {
-      // Offline fallback already updated in state
+      // Already updated locally
     }
   }
 
-  /// Reset settlement (for testing/mocking)
+  /// Reset settlement state
   void resetSettlement() {
     emit(state.copyWith(
       isSettled: false,

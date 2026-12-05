@@ -292,7 +292,7 @@ class _RateViewState extends State<_RateView> {
                   ],
                 ),
                 Text(
-                  'رقم: SIKKA-REC-${state.ride.id.hashCode.abs().toString().substring(0, 5)}',
+                  'رقم: SIKKA-REC-${state.ride.id.hashCode.abs().toString().padLeft(5, '0').substring(0, 5)}',
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 11,
@@ -363,7 +363,7 @@ class _RateViewState extends State<_RateView> {
                       radius: 20,
                       backgroundColor: AppColors.brandIndigoLight,
                       child: Text(
-                        state.ride.captainName.substring(0, 1),
+                        state.ride.captainName.isNotEmpty ? state.ride.captainName.substring(0, 1) : 'س',
                         style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 16,

@@ -37,7 +37,7 @@ class PaymentUiState extends Equatable {
     this.baseFare = 65.0,
     this.platformFee = 5.0,
     this.totalFare = 70.0,
-    this.captainName = 'أحمد سامي',
+    this.captainName = 'كابتن سِكّة',
     this.captainRating = 4.9,
     this.captainRidesCount = 124,
     this.captainVehicle = 'تويوتا كورولا • رمادي فيراني',

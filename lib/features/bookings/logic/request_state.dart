@@ -38,7 +38,7 @@ class RequestState extends Equatable {
     this.secondsRemaining = 10,
     this.requestId,
     this.rideId = 'ride_1',
-    this.captainName = 'أحمد محمود',
+    this.captainName = 'كابتن سِكّة',
     this.captainPhone = '01012345678',
     this.captainRating = 4.9,
     this.carModel = 'هيونداي إلنترا 2022',

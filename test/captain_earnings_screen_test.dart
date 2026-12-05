@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sikka/features/captain/logic/captain_earnings_cubit.dart';
-import 'package:sikka/features/captain/logic/captain_earnings_state.dart';
 import 'package:sikka/features/captain/presentation/captain_earnings_screen.dart';
 
 void main() {
@@ -59,10 +57,12 @@ void main() {
     expect(find.text('الحساب نشط ومستقر'), findsOneWidget);
     expect(find.text('تم سداد المستحقات بالكامل ✓'), findsOneWidget);
 
-    // 5. Recent Completed Trips & Commission Ledger
+    // 5. Recent Completed Trips & Commission Ledger (Empty clean state without dummy data)
     final ledgerTitleFinder = find.text('سجل الرحلات والمعاملات الأخيرة');
     await tester.ensureVisible(ledgerTitleFinder);
     expect(ledgerTitleFinder, findsOneWidget);
+    expect(find.text('لا توجد رحلات أو معاملات مالية مسجلة حتى الآن'), findsOneWidget);
+    expect(find.text('المعادي ← التجمع الخامس'), findsNothing);
 
     // 6. Platform Promise Note
     final promiseFinder = find.textContaining('١٠٪ فقط');

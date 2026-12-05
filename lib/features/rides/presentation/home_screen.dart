@@ -204,9 +204,17 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                         },
                       );
                     } else {
-                      try {
-                        context.go(AppRoutes.captainHome);
-                      } catch (_) {}
+                      final user = AppPreferences.savedUser ?? AuthCubit.currentUserSession;
+                      if (user != null) {
+                        final updated = user.copyWith(role: 'captain');
+                        await AppPreferences.saveUser(updated);
+                        AuthCubit.currentUserSession = updated;
+                      }
+                      if (mounted) {
+                        try {
+                          context.go(AppRoutes.captainHome);
+                        } catch (_) {}
+                      }
                     }
                   } catch (_) {
                     if (mounted) {

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../wallet/data/payment_model.dart';
 
 enum EarningsPeriod {
   thisWeek,
@@ -6,7 +7,7 @@ enum EarningsPeriod {
   totalRides,
 }
 
-/// State for Screen 8: Captain Earnings & Wallet (إيراداتي ومحفظتي)
+/// State for Captain Earnings & Wallet (إيراداتي ومحفظتي)
 class CaptainEarningsState extends Equatable {
   final int selectedPeriodIndex;
   final bool isSettled;
@@ -18,6 +19,7 @@ class CaptainEarningsState extends Equatable {
   final int completedRidesCount;
   final int creditLimit;
   final String settlementDay;
+  final List<PaymentModel> recentTransactions;
 
   const CaptainEarningsState({
     this.selectedPeriodIndex = 0,
@@ -30,6 +32,7 @@ class CaptainEarningsState extends Equatable {
     this.completedRidesCount = 0,
     this.creditLimit = 500,
     this.settlementDay = 'الخميس',
+    this.recentTransactions = const [],
   });
 
   CaptainEarningsState copyWith({
@@ -43,6 +46,7 @@ class CaptainEarningsState extends Equatable {
     int? completedRidesCount,
     int? creditLimit,
     String? settlementDay,
+    List<PaymentModel>? recentTransactions,
   }) {
     return CaptainEarningsState(
       selectedPeriodIndex: selectedPeriodIndex ?? this.selectedPeriodIndex,
@@ -55,6 +59,7 @@ class CaptainEarningsState extends Equatable {
       completedRidesCount: completedRidesCount ?? this.completedRidesCount,
       creditLimit: creditLimit ?? this.creditLimit,
       settlementDay: settlementDay ?? this.settlementDay,
+      recentTransactions: recentTransactions ?? this.recentTransactions,
     );
   }
 
@@ -70,5 +75,6 @@ class CaptainEarningsState extends Equatable {
         completedRidesCount,
         creditLimit,
         settlementDay,
+        recentTransactions,
       ];
 }

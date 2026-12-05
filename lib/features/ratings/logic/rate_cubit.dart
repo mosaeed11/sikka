@@ -1,4 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../../rides/data/ride_model.dart';
 import '../data/ratings_repo.dart';
 import 'rate_state.dart';
@@ -12,19 +15,19 @@ class RateCubit extends Cubit<RateState> {
           RateState(
             ride: initialRide ??
                 RideModel(
-                  id: 'ride_receipt_01',
-                  captainId: 'captain_01',
-                  captainName: 'أحمد محمد',
+                  id: '',
+                  captainId: '',
+                  captainName: 'كابتن سِكّة',
                   captainAvatar: null,
-                  captainRating: 4.9,
-                  pickupTitle: 'محطة مترو المعادي',
-                  pickupLat: 29.9600,
-                  pickupLng: 31.2580,
-                  dropoffTitle: 'ميدان التحرير، وسط البلد',
+                  captainRating: 5.0,
+                  pickupTitle: '',
+                  pickupLat: 30.0444,
+                  pickupLng: 31.2357,
+                  dropoffTitle: '',
                   dropoffLat: 30.0444,
                   dropoffLng: 31.2357,
-                  departureTime: DateTime.now().subtract(const Duration(minutes: 35)),
-                  seatPrice: 45.0,
+                  departureTime: DateTime.now(),
+                  seatPrice: 0.0,
                   availableSeats: 0,
                   totalSeats: 3,
                 ),
@@ -61,9 +64,12 @@ class RateCubit extends Cubit<RateState> {
         if (state.comment.isNotEmpty) 'التعليق: ${state.comment}',
       ].join(' | ');
 
+      final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+      final reviewerId = user?.id ?? SupabaseConfig.currentUserId ?? 'passenger_me';
+
       await _ratingsRepo.submitRating(
         rideId: state.ride.id,
-        reviewerId: 'passenger_me',
+        reviewerId: reviewerId,
         revieweeId: state.ride.captainId,
         score: state.rating.toDouble(),
         feedback: feedback.isNotEmpty ? feedback : null,

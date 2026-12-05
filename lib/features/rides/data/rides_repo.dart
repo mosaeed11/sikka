@@ -150,7 +150,7 @@ class RidesRepo {
     try {
       final response = await _client!
           .from('rides')
-          .select()
+          .select('*, profiles:captain_id (full_name, avatar_url, rating)')
           .eq('captain_id', captainId)
           .inFilter('status', ['scheduled', 'ongoing'])
           .order('departure_time', ascending: true);
@@ -165,6 +165,77 @@ class RidesRepo {
     } catch (e) {
       debugPrint('Error in RidesRepo.getCaptainActiveRides: $e');
       return captainRides;
+    }
+  }
+
+  /// Fetch all rides created by a captain (scheduled, ongoing, completed)
+  Future<List<RideModel>> getCaptainAllRides(String captainId) async {
+    final captainRides = _dynamicRides
+        .where((r) => captainId.isEmpty || r.captainId == captainId)
+        .toList();
+
+    if (!isConnected || captainId.isEmpty) {
+      return captainRides;
+    }
+
+    try {
+      final response = await _client!
+          .from('rides')
+          .select('*, profiles:captain_id (full_name, avatar_url, rating)')
+          .eq('captain_id', captainId)
+          .order('departure_time', ascending: false);
+
+      final list = (response as List).map((data) => RideModel.fromMap(data)).toList();
+      for (final cr in captainRides) {
+        if (!list.any((r) => r.id == cr.id)) {
+          list.insert(0, cr);
+        }
+      }
+      return list;
+    } catch (e) {
+      debugPrint('Error in RidesRepo.getCaptainAllRides: $e');
+      return captainRides;
+    }
+  }
+
+  /// Fetch rides booked by a passenger from ride_requests
+  Future<List<RideModel>> getPassengerBookedRides(String passengerId) async {
+    if (!isConnected || passengerId.isEmpty) {
+      return [];
+    }
+
+    try {
+      final response = await _client!
+          .from('ride_requests')
+          .select('status, rides(*, profiles:captain_id (full_name, avatar_url, rating))')
+          .eq('passenger_id', passengerId)
+          .order('created_at', ascending: false);
+
+      final List<RideModel> list = [];
+      for (final row in (response as List)) {
+        final rideMap = row['rides'] as Map<String, dynamic>?;
+        if (rideMap != null) {
+          list.add(RideModel.fromMap(rideMap));
+        }
+      }
+      return list;
+    } catch (e) {
+      debugPrint('Error in RidesRepo.getPassengerBookedRides: $e');
+      return [];
+    }
+  }
+
+  /// Cancel a ride locally and in Supabase
+  Future<void> cancelRide(String rideId) async {
+    _dynamicRides.removeWhere((r) => r.id == rideId);
+    if (!isConnected) return;
+    try {
+      await _client!
+          .from('rides')
+          .update({'status': 'cancelled'})
+          .eq('id', rideId);
+    } catch (e) {
+      debugPrint('Error in RidesRepo.cancelRide: $e');
     }
   }
 }

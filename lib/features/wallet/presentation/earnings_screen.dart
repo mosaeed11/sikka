@@ -366,7 +366,26 @@ class _EarningsView extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.s10),
 
-                    ...state.recentTrips.map((item) {
+                    if (state.recentTrips.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.s20),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceDefault,
+                          borderRadius: AppRadius.radiusMd,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Center(
+                          child: Text(
+                            'لا توجد مشاوير مكتملة مسجلة في الدفتر بعد',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      ...state.recentTrips.map((item) {
                       return Container(
                         margin: const EdgeInsets.only(bottom: AppSpacing.s10),
                         padding: const EdgeInsets.all(AppSpacing.s14),

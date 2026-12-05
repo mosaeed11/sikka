@@ -3,16 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/arabic_numbers.dart';
 import '../data/ride_model.dart';
 import '../logic/my_rides_cubit.dart';
 import '../logic/my_rides_state.dart';
 
 /// Screen: My Rides (سجل رحلاتي الحالية والسابقة)
-/// Corresponds to Figma Node: `21:4567` & `21:8884`
 class MyRidesScreen extends StatelessWidget {
   final MyRidesCubit? cubit;
+  final bool? isCaptain;
 
-  const MyRidesScreen({super.key, this.cubit});
+  const MyRidesScreen({super.key, this.cubit, this.isCaptain});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +24,7 @@ class MyRidesScreen extends StatelessWidget {
       );
     }
     return BlocProvider(
-      create: (_) => MyRidesCubit(),
+      create: (_) => MyRidesCubit(isCaptain: isCaptain),
       child: const _MyRidesView(),
     );
   }
@@ -31,14 +32,6 @@ class MyRidesScreen extends StatelessWidget {
 
 class _MyRidesView extends StatelessWidget {
   const _MyRidesView();
-
-  String _formatArabicDigits(String input) {
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    return input.split('').map((char) {
-      final index = int.tryParse(char);
-      return index != null ? arabicDigits[index] : char;
-    }).join();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +48,8 @@ class _MyRidesView extends StatelessWidget {
               if (Navigator.of(context).canPop()) {
                 context.pop();
               } else {
-                context.go(AppRoutes.passengerHome);
+                final isCaptain = context.read<MyRidesCubit>().state.isCaptain;
+                context.go(isCaptain ? AppRoutes.captainHome : AppRoutes.passengerHome);
               }
             },
           ),
@@ -89,19 +83,21 @@ class _MyRidesView extends StatelessWidget {
 
                 // 2. Rides List
                 Expanded(
-                  child: state.currentList.isEmpty
-                      ? _buildEmptyState(context, state.selectedTab)
-                      : ListView.separated(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          itemCount: state.currentList.length,
-                          separatorBuilder: (_, index) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final ride = state.currentList[index];
-                            final isUpcoming = state.selectedTab == MyRidesTab.upcoming;
-                            return _buildRideCard(context, ride, isUpcoming);
-                          },
-                        ),
+                  child: state.isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : state.currentList.isEmpty
+                          ? _buildEmptyState(context, state.selectedTab, state.isCaptain)
+                          : ListView.separated(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              itemCount: state.currentList.length,
+                              separatorBuilder: (_, index) => const SizedBox(height: 12),
+                              itemBuilder: (context, index) {
+                                final ride = state.currentList[index];
+                                final isUpcoming = state.selectedTab == MyRidesTab.upcoming;
+                                return _buildRideCard(context, ride, isUpcoming, state.isCaptain);
+                              },
+                            ),
                 ),
               ],
             );
@@ -139,7 +135,7 @@ class _MyRidesView extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      'الحالية والقادمة (${_formatArabicDigits(state.upcomingRides.length.toString())})',
+                      'الحالية والقادمة (${toArabicDigits(state.upcomingRides.length)})',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 13,
@@ -167,7 +163,7 @@ class _MyRidesView extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      'السابقة والمنتهية (${_formatArabicDigits(state.completedRides.length.toString())})',
+                      'السابقة والمنتهية (${toArabicDigits(state.completedRides.length)})',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 13,
@@ -188,7 +184,7 @@ class _MyRidesView extends StatelessWidget {
   }
 
   // 2. Ride Card
-  Widget _buildRideCard(BuildContext context, RideModel ride, bool isUpcoming) {
+  Widget _buildRideCard(BuildContext context, RideModel ride, bool isUpcoming, bool isCaptain) {
     final isOngoing = ride.status == 'ongoing';
 
     return Container(
@@ -260,7 +256,7 @@ class _MyRidesView extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${_formatArabicDigits(ride.seatPrice.toInt().toString())} ج.م / مقعد',
+                  '${toArabicDigits(ride.seatPrice.toInt())} ج.م / مقعد',
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 14,
@@ -332,7 +328,7 @@ class _MyRidesView extends StatelessWidget {
                       radius: 18,
                       backgroundColor: AppColors.brandIndigoLight,
                       child: Text(
-                        ride.captainName.substring(0, 1),
+                        ride.captainName.isNotEmpty ? ride.captainName.substring(0, 1) : 'س',
                         style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 14,
@@ -360,7 +356,7 @@ class _MyRidesView extends StatelessWidget {
                               const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
                               const SizedBox(width: 3),
                               Text(
-                                _formatArabicDigits(ride.captainRating.toStringAsFixed(1)),
+                                toArabicDigits(ride.captainRating.toStringAsFixed(1)),
                                 style: const TextStyle(
                                   fontFamily: 'Cairo',
                                   fontSize: 11,
@@ -369,9 +365,9 @@ class _MyRidesView extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                'تويوتا كورولا',
-                                style: TextStyle(
+                              Text(
+                                '${toArabicDigits(ride.availableSeats)} مقاعد متاحة',
+                                style: const TextStyle(
                                   fontFamily: 'Cairo',
                                   fontSize: 11,
                                   color: AppColors.textSecondary,
@@ -422,14 +418,20 @@ class _MyRidesView extends StatelessWidget {
                 ] else if (isUpcoming) ...[
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => context.push(AppRoutes.bookingConfirmation),
+                      onPressed: () {
+                        if (isCaptain) {
+                          context.push(AppRoutes.rideRequests);
+                        } else {
+                          context.push(AppRoutes.bookingConfirmation);
+                        }
+                      },
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.brandIndigo),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      child: const Text(
-                        'عرض تفاصيل الحجز',
-                        style: TextStyle(
+                      child: Text(
+                        isCaptain ? 'طلبات الركاب' : 'عرض تفاصيل الحجز',
+                        style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -441,9 +443,9 @@ class _MyRidesView extends StatelessWidget {
                   const SizedBox(width: 8),
                   TextButton(
                     onPressed: () => context.read<MyRidesCubit>().cancelRide(ride.id),
-                    child: const Text(
-                      'إلغاء الحجز',
-                      style: TextStyle(
+                    child: Text(
+                      isCaptain ? 'إلغاء الرحلة' : 'إلغاء الحجز',
+                      style: const TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 12,
                         color: AppColors.error,
@@ -453,11 +455,11 @@ class _MyRidesView extends StatelessWidget {
                 ] else ...[
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () => context.push(AppRoutes.requestRide),
+                      onPressed: () => context.push(isCaptain ? AppRoutes.createRide : AppRoutes.requestRide),
                       icon: const Icon(Icons.repeat_rounded, size: 18, color: Colors.white),
-                      label: const Text(
-                        'إعادة حجز نفس المشوار',
-                        style: TextStyle(
+                      label: Text(
+                        isCaptain ? 'نشر نفس المسار مجدداً' : 'إعادة حجز نفس المشوار',
+                        style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -492,7 +494,7 @@ class _MyRidesView extends StatelessWidget {
   }
 
   // 3. Empty State
-  Widget _buildEmptyState(BuildContext context, MyRidesTab tab) {
+  Widget _buildEmptyState(BuildContext context, MyRidesTab tab, bool isCaptain) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -511,7 +513,7 @@ class _MyRidesView extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               tab == MyRidesTab.upcoming
-                  ? 'لا توجد رحلات مجدولة حالياً'
+                  ? (isCaptain ? 'لا توجد رحلات منشورة حالياً' : 'لا توجد رحلات مجدولة حالياً')
                   : 'لا توجد رحلات سابقة مسجلة',
               style: const TextStyle(
                 fontFamily: 'Cairo',
@@ -521,10 +523,12 @@ class _MyRidesView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'وفر وقتك ومجهودك وشارك رحلتك مع كابتن على نفس خط سيرك.',
+            Text(
+              isCaptain
+                  ? 'انشر مسارك الآن وشارك تكلفة الرحلة مع ركاب على نفس طريقك.'
+                  : 'وفر وقتك ومجهودك وشارك رحلتك مع كابتن على نفس خط سيرك.',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12,
                 color: AppColors.textSecondary,
@@ -532,15 +536,15 @@ class _MyRidesView extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: () => context.go(AppRoutes.requestRide),
+              onPressed: () => context.go(isCaptain ? AppRoutes.createRide : AppRoutes.requestRide),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.brandIndigo,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text(
-                'دور على رحلة في سِكّتك',
-                style: TextStyle(
+              child: Text(
+                isCaptain ? 'اعمل رحلة جديدة' : 'دور على رحلة في سِكّتك',
+                style: const TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 14,
                   fontWeight: FontWeight.bold,

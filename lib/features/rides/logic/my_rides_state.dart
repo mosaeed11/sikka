@@ -10,6 +10,7 @@ class MyRidesState extends Equatable {
   final MyRidesTab selectedTab;
   final List<RideModel> upcomingRides;
   final List<RideModel> completedRides;
+  final bool isCaptain;
   final bool isLoading;
   final String? message;
 
@@ -17,6 +18,7 @@ class MyRidesState extends Equatable {
     this.selectedTab = MyRidesTab.upcoming,
     this.upcomingRides = const [],
     this.completedRides = const [],
+    this.isCaptain = false,
     this.isLoading = false,
     this.message,
   });
@@ -28,6 +30,7 @@ class MyRidesState extends Equatable {
     MyRidesTab? selectedTab,
     List<RideModel>? upcomingRides,
     List<RideModel>? completedRides,
+    bool? isCaptain,
     bool? isLoading,
     String? message,
   }) {
@@ -35,6 +38,7 @@ class MyRidesState extends Equatable {
       selectedTab: selectedTab ?? this.selectedTab,
       upcomingRides: upcomingRides ?? this.upcomingRides,
       completedRides: completedRides ?? this.completedRides,
+      isCaptain: isCaptain ?? this.isCaptain,
       isLoading: isLoading ?? this.isLoading,
       message: message,
     );
@@ -45,6 +49,7 @@ class MyRidesState extends Equatable {
         selectedTab,
         upcomingRides,
         completedRides,
+        isCaptain,
         isLoading,
         message,
       ];

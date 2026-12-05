@@ -625,7 +625,7 @@ class _ActiveRideView extends StatelessWidget {
                 radius: 26,
                 backgroundColor: AppColors.brandIndigoLight,
                 child: Text(
-                  state.ride.captainName.substring(0, 1),
+                  state.ride.captainName.isNotEmpty ? state.ride.captainName.substring(0, 1) : 'س',
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 20,

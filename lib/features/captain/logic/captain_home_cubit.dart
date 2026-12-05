@@ -50,6 +50,7 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState> {
       if (effectiveCaptainId.isEmpty) return;
 
       final activeRides = await _ridesRepo.getCaptainActiveRides(effectiveCaptainId);
+      if (isClosed) return;
 
       if (activeRides.isNotEmpty) {
         final first = activeRides.first;
@@ -76,6 +77,7 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState> {
 
       // Load actual financial summary
       final balanceData = await _walletRepo.getCaptainBalance(effectiveCaptainId);
+      if (isClosed) return;
       final totalEarned = (balanceData['total_earned'] as num?)?.round() ?? 0;
       final gross = totalEarned > 0 ? (totalEarned / 0.9).round() : 0;
       final commission = gross - totalEarned;

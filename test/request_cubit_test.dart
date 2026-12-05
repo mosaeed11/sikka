@@ -19,7 +19,7 @@ void main() {
       expect(cubit.state.status, RequestBookingStatus.pending);
       expect(cubit.state.isPending, isTrue);
       expect(cubit.state.isAccepted, isFalse);
-      expect(cubit.state.captainName, 'أحمد محمود');
+      expect(cubit.state.captainName, 'كابتن سِكّة');
       expect(cubit.state.seatsBooked, 1);
       expect(cubit.state.totalFare, 45.0);
     });

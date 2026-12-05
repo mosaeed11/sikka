@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/arabic_numbers.dart';
 import '../logic/wallet_cubit.dart';
 import '../logic/wallet_state.dart';
 
@@ -30,14 +31,6 @@ class WalletScreen extends StatelessWidget {
 
 class _WalletView extends StatelessWidget {
   const _WalletView();
-
-  String _formatArabicDigits(String input) {
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    return input.split('').map((char) {
-      final index = int.tryParse(char);
-      return index != null ? arabicDigits[index] : char;
-    }).join();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +171,7 @@ class _WalletView extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            '${_formatArabicDigits(state.balance.toStringAsFixed(2))} ج.م',
+            '${toArabicDigits(state.balance.toStringAsFixed(2))} ج.م',
             style: const TextStyle(
               fontFamily: 'Cairo',
               fontSize: 28,
@@ -285,7 +278,7 @@ class _WalletView extends StatelessWidget {
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'رصيد محفظة سِكّة',
                 subtitle: 'خصم تلقائي فوري وسلس بدون الحاجة لفكة',
-                badgeText: '${_formatArabicDigits(state.balance.toInt().toString())} ج.م متاح',
+                badgeText: '${toArabicDigits(state.balance.toInt())} ج.م متاح',
               ),
               const Divider(height: 1, indent: 56, color: AppColors.border),
               _buildPaymentOption(
@@ -530,7 +523,7 @@ class _WalletView extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                '${isTopUp ? '+' : '-'}${_formatArabicDigits(tx.amount.toInt().toString())} ج.م',
+                                '${isTopUp ? '+' : '-'}${toArabicDigits(tx.amount.toInt())} ج.م',
                                 style: TextStyle(
                                   fontFamily: 'Cairo',
                                   fontSize: 14,
@@ -613,7 +606,7 @@ class _WalletView extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          '${_formatArabicDigits(amt.toInt().toString())} ج.م',
+                          '${toArabicDigits(amt.toInt())} ج.م',
                           style: TextStyle(
                             fontFamily: 'Cairo',
                             fontSize: 12,
@@ -655,7 +648,7 @@ class _WalletView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: Text(
-                    'تأكيد شحن ${_formatArabicDigits(selectedAmount.toInt().toString())} ج.م',
+                    'تأكيد شحن ${toArabicDigits(selectedAmount.toInt())} ج.م',
                     style: const TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 14,

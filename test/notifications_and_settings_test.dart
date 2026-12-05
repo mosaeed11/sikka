@@ -6,16 +6,38 @@ import 'package:sikka/features/notifications/presentation/notifications_screen.d
 import 'package:sikka/features/profile/presentation/settings_screen.dart';
 
 void main() {
+  final sampleNotifications = [
+    const NotificationModel(
+      id: 'notif_01',
+      title: 'لقينا رحلة متوافقة مع مسارك!',
+      body: 'رحلة من المعادي إلى التجمع الخامس متاحة الآن.',
+      category: NotificationCategory.corridor,
+      routeInfo: 'محطة مترو المعادي ← شارع التسعين',
+      timeAgo: 'الآن',
+      isRead: false,
+      actionText: 'عرض تفاصيل الرحلة',
+      actionRoute: '/matching-results',
+    ),
+    const NotificationModel(
+      id: 'notif_02',
+      title: 'إيصال دفع',
+      body: 'تم تأكيد الدفع بنجاح.',
+      category: NotificationCategory.financial,
+      timeAgo: 'أمس',
+      isRead: true,
+    ),
+  ];
+
   group('NotificationsCubit Unit Tests', () {
-    test('initial state has notifications and unread count', () {
+    test('initial state defaults to empty list without dummy data', () {
       final cubit = NotificationsCubit();
-      expect(cubit.state.notifications.isNotEmpty, true);
-      expect(cubit.state.unreadCount, 2);
+      expect(cubit.state.notifications, isEmpty);
+      expect(cubit.state.unreadCount, 0);
       cubit.close();
     });
 
     test('selectCategory filters notifications list', () {
-      final cubit = NotificationsCubit();
+      final cubit = NotificationsCubit(initialNotifications: sampleNotifications);
       cubit.selectCategory(NotificationCategory.financial);
       expect(cubit.state.selectedCategory, NotificationCategory.financial);
       expect(cubit.state.filteredNotifications.length, 1);
@@ -23,7 +45,8 @@ void main() {
     });
 
     test('markAllAsRead marks all notifications as read', () {
-      final cubit = NotificationsCubit();
+      final cubit = NotificationsCubit(initialNotifications: sampleNotifications);
+      expect(cubit.state.unreadCount, 1);
       cubit.markAllAsRead();
       expect(cubit.state.unreadCount, 0);
       cubit.close();
@@ -31,8 +54,24 @@ void main() {
   });
 
   group('NotificationsScreen Widget Tests', () {
-    testWidgets('renders filter pills and notification cards', (tester) async {
+    testWidgets('renders empty state cleanly without dummy data', (tester) async {
       final cubit = NotificationsCubit();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsScreen(cubit: cubit),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('الإشعارات'), findsOneWidget);
+      expect(find.text('لا توجد إشعارات في هذا القسم'), findsOneWidget);
+
+      cubit.close();
+    });
+
+    testWidgets('renders filter pills and notification cards when provided', (tester) async {
+      final cubit = NotificationsCubit(initialNotifications: sampleNotifications);
 
       await tester.pumpWidget(
         MaterialApp(

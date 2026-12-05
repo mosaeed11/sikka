@@ -178,7 +178,7 @@ class _VerificationView extends StatelessWidget {
             radius: 22,
             backgroundColor: AppColors.brandIndigoLight,
             child: Text(
-              state.captainName.substring(0, 1),
+              state.captainName.isNotEmpty ? state.captainName.substring(0, 1) : 'س',
               style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 18,

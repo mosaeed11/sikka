@@ -217,7 +217,10 @@ class AppRouter {
       ),
       GoRoute(
         path: AppRoutes.myRides,
-        builder: (context, state) => const MyRidesScreen(),
+        builder: (context, state) {
+          final isCaptain = state.extra is bool ? state.extra as bool : null;
+          return MyRidesScreen(isCaptain: isCaptain);
+        },
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/services/road_routing_service.dart';
+import '../../../core/storage/app_preferences.dart';
 import '../../../core/utils/egyptian_locations.dart';
 import '../../../core/utils/validators.dart';
 import '../../auth/logic/auth_cubit.dart';
@@ -169,7 +170,7 @@ class CreateRideCubit extends Cubit<CreateRideState> {
       state.selectedTime.minute,
     );
 
-    final currentCaptain = AuthCubit.currentUserSession;
+    final currentCaptain = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
     final activeCaptainId = captainId ??
         currentCaptain?.id ??
         SupabaseConfig.currentUserId ??

@@ -1,4 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../data/notification_model.dart';
 import '../data/notifications_repo.dart';
 import 'notifications_state.dart';
@@ -7,56 +10,63 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   final NotificationsRepo _repo;
   NotificationsRepo get repo => _repo;
 
-  NotificationsCubit({NotificationsRepo? repo})
-      : _repo = repo ?? NotificationsRepo(),
+  NotificationsCubit({
+    NotificationsRepo? repo,
+    List<NotificationModel>? initialNotifications,
+  })  : _repo = repo ?? NotificationsRepo(),
         super(
-          const NotificationsState(
-            notifications: [
-              NotificationModel(
-                id: 'notif_01',
-                title: 'لقينا رحلة متوافقة مع مسارك!',
-                body: 'كابتن أحمد متوجه من المعادي إلى التجمع الخامس في نفس ميعادك المعتاد (٨:٣٠ ص).',
-                category: NotificationCategory.corridor,
-                routeInfo: 'محطة مترو المعادي ← شارع التسعين الشمالي',
-                timeAgo: 'منذ ١٠ دقائق',
-                isRead: false,
-                actionText: 'عرض تفاصيل الرحلة',
-                actionRoute: '/matching-results',
-              ),
-              NotificationModel(
-                id: 'notif_02',
-                title: 'طلب حجز جديد على رحلتك',
-                body: 'الراكب كريم عادل طلب حجز مقعد على مسار مصر الجديدة - المعادي.',
-                category: NotificationCategory.rides,
-                routeInfo: 'ميدان روكسي ← المعادي كورنيش النيل',
-                timeAgo: 'منذ ٢٥ دقيقة',
-                isRead: false,
-                actionText: 'مراجعة طلب الحجز',
-                actionRoute: '/ride-requests',
-              ),
-              NotificationModel(
-                id: 'notif_03',
-                title: 'إيصال دفع: رحلة مدينة نصر',
-                body: 'تم خصم ٤٥ ج.م بنجاح من محفظة سِكّة، وتأكيد وصولك إلى الوجهة.',
-                category: NotificationCategory.financial,
-                timeAgo: 'أمس، ٦:١٥ م',
-                isRead: true,
-                actionText: 'عرض إيصال الرحلة',
-                actionRoute: '/wallet',
-              ),
-              NotificationModel(
-                id: 'notif_04',
-                title: 'تم اعتماد وتوثيق أوراق الكابتن ✓',
-                body: 'تهانينا! تمت مراجعة رخصة القيادة والسيارة بنجاح وأصبحت كابتن موثق في سِكّة.',
-                category: NotificationCategory.system,
-                timeAgo: 'منذ يومين',
-                isRead: true,
-                actionText: 'عرض ملف التوثيق',
-                actionRoute: '/captain-verification',
-              ),
-            ],
+          NotificationsState(
+            notifications: initialNotifications ?? const [],
           ),
+        ) {
+    if (initialNotifications == null) {
+      loadNotifications();
+    }
+  }
+
+  /// Load notifications from Supabase for current user
+  Future<void> loadNotifications({String? userId}) async {
+    final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+    final effectiveId = userId ?? user?.id ?? SupabaseConfig.currentUserId ?? '';
+    if (effectiveId.isEmpty) return;
+
+    emit(state.copyWith(isLoading: true));
+    try {
+      final rawList = await _repo.getMyNotifications(effectiveId);
+      if (isClosed) return;
+      final parsed = rawList.map((row) {
+        final type = (row['type'] ?? '').toString();
+        NotificationCategory cat = NotificationCategory.system;
+        if (type.contains('ride') || type.contains('booking')) {
+          cat = NotificationCategory.rides;
+        } else if (type.contains('corridor') || type.contains('route')) {
+          cat = NotificationCategory.corridor;
+        } else if (type.contains('pay') || type.contains('wallet') || type.contains('due')) {
+          cat = NotificationCategory.financial;
+        }
+
+        return NotificationModel(
+          id: (row['id'] ?? '').toString(),
+          title: (row['title'] ?? 'إشعار جديد').toString(),
+          body: (row['body'] ?? '').toString(),
+          category: cat,
+          routeInfo: row['route_info']?.toString(),
+          timeAgo: row['time_ago']?.toString() ?? 'الآن',
+          isRead: row['is_read'] == true,
+          actionRoute: row['action_route']?.toString(),
+          actionText: row['action_text']?.toString(),
         );
+      }).toList();
+
+      if (!isClosed) {
+        emit(state.copyWith(notifications: parsed, isLoading: false));
+      }
+    } catch (_) {
+      if (!isClosed) {
+        emit(state.copyWith(isLoading: false));
+      }
+    }
+  }
 
   /// Change filter category
   void selectCategory(NotificationCategory category) {

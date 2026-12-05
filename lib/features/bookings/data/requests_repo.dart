@@ -113,20 +113,7 @@ class RequestsRepo {
   /// Fetch all pending requests for a specific ride
   Future<List<RequestModel>> getPendingRequestsForRide(String rideId) async {
     if (!isConnected) {
-      return [
-        RequestModel(
-          id: 'req_live_1',
-          rideId: rideId,
-          passengerId: 'p_1',
-          passengerName: 'عمر خالد',
-          passengerRating: 4.85,
-          seatsCount: 1,
-          totalFare: 45.0,
-          paymentMethod: 'cash',
-          status: 'pending',
-          expiresAt: DateTime.now().add(const Duration(seconds: 10)),
-        ),
-      ];
+      return [];
     }
 
     try {

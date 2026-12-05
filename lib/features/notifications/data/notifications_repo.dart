@@ -11,18 +11,10 @@ class NotificationsRepo {
 
   bool get isConnected => _client != null && SupabaseConfig.isInitialized;
 
-  /// Fetch user notifications
+  /// Fetch user notifications from Supabase
   Future<List<Map<String, dynamic>>> getMyNotifications(String userId) async {
-    if (!isConnected) {
-      return [
-        {
-          'id': 'notif_1',
-          'title': 'تم تأكيد حجز مقعدك!',
-          'body': 'الكابتن أحمد محمود أكد حجزك في رحلة الغد إلى التجمع الخامس.',
-          'type': 'booking_accepted',
-          'created_at': DateTime.now().toIso8601String(),
-        },
-      ];
+    if (!isConnected || userId.isEmpty) {
+      return [];
     }
 
     try {
