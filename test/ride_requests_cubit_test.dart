@@ -7,11 +7,32 @@ void main() {
     late RideRequestsCubit cubit;
 
     setUp(() {
-      cubit = RideRequestsCubit(autoStartTimer: false);
+      cubit = RideRequestsCubit(
+        autoStartTimer: false,
+        initialState: const RideRequestsState(
+          hasPendingRequest: true,
+          rideTitle: '٠٨:٣٠ ص • المعادي ← التجمع',
+          secondsLeft: 5,
+          totalCapacity: 3,
+          currentlyBooked: 2,
+          confirmedPassengers: ['كريم م.', 'أحمد س.'],
+          requestPassengerName: 'عمر خالد',
+          requestFare: 50,
+          requestSeats: 1,
+        ),
+      );
     });
 
     tearDown(() {
       cubit.close();
+    });
+
+    test('default empty state starts cleanly with no dummy data', () {
+      final emptyCubit = RideRequestsCubit(autoStartTimer: false);
+      expect(emptyCubit.state.hasPendingRequest, false);
+      expect(emptyCubit.state.confirmedPassengers, isEmpty);
+      expect(emptyCubit.state.requestFare, 0);
+      emptyCubit.close();
     });
 
     test('initial state is correct', () {
@@ -35,7 +56,7 @@ void main() {
       expect(cubit.state.confirmedPassengers, [
         'كريم م.',
         'أحمد س.',
-        'عمر خالد (جديد)',
+        'عمر خالد',
       ]);
     });
 

@@ -386,9 +386,11 @@ class _RateViewState extends State<_RateView> {
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          const Text(
-                            'تويوتا كورولا فضي • س ق ل ٧٤٢',
-                            style: TextStyle(
+                          Text(
+                            state.ride.carModel.isNotEmpty
+                                ? '${state.ride.carModel}${state.ride.carColor.isNotEmpty ? ' ${state.ride.carColor}' : ''}${state.ride.carPlate.isNotEmpty ? ' • ${state.ride.carPlate}' : ''}'
+                                : 'سيارة الكابتن المعتمدة',
+                            style: const TextStyle(
                               fontFamily: 'Cairo',
                               fontSize: 11,
                               color: AppColors.textSecondary,

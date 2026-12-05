@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/config/supabase_config.dart';
 import '../../../core/storage/app_preferences.dart';
 import '../../auth/data/user_model.dart';
 import '../../auth/logic/auth_cubit.dart';
@@ -22,7 +23,7 @@ class ProfileCubit extends Cubit<ProfileState> {
                 AuthCubit.currentUserSession ??
                 AppPreferences.savedUser ??
                 const UserModel(
-                  id: 'user_01',
+                  id: '',
                   fullName: 'مستخدم سِكّة',
                   role: 'passenger',
                   rating: 5.0,
@@ -30,8 +31,28 @@ class ProfileCubit extends Cubit<ProfileState> {
                   status: 'active',
                 ),
             isCaptainMode: (initialUser ?? AuthCubit.currentUserSession ?? AppPreferences.savedUser)?.isCaptain ?? false,
+            isVerified: (initialUser ?? AuthCubit.currentUserSession ?? AppPreferences.savedUser)?.isCaptainVerified ?? false,
           ),
-        );
+        ) {
+    loadProfileDetails();
+  }
+
+  /// Load captain vehicle details from Supabase for the active user
+  Future<void> loadProfileDetails() async {
+    final uid = state.user.id.isNotEmpty
+        ? state.user.id
+        : (AuthCubit.currentUserSession?.id ?? AppPreferences.savedUser?.id ?? SupabaseConfig.currentUserId ?? '');
+    if (uid.isEmpty) return;
+
+    try {
+      final vehicle = await _captainRepo.getMyVehicle(uid);
+      if (isClosed) return;
+      emit(state.copyWith(
+        vehicle: vehicle,
+        isVerified: state.user.isCaptainVerified || (vehicle?.isApproved ?? false),
+      ));
+    } catch (_) {}
+  }
 
   /// Check whether current user is verified as a Captain
   Future<bool> checkCaptainVerified() async {
@@ -46,12 +67,14 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
 
     final verified = await _captainRepo.isCaptainVerified(uid);
+    if (isClosed) return verified;
+
     if (verified) {
       final updatedUser = state.user.copyWith(
         isCaptainVerified: true,
         captainStatus: 'approved',
       );
-      emit(state.copyWith(user: updatedUser));
+      emit(state.copyWith(user: updatedUser, isVerified: true));
       await AppPreferences.saveUser(updatedUser);
       return true;
     }
@@ -65,6 +88,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
     if (nextMode && !force) {
       final isVerified = await checkCaptainVerified();
+      if (isClosed) return false;
       if (!isVerified) {
         emit(state.copyWith(
           message: 'عذراً، لم يتم التحقق من حسابك ككابتن بعد.',
@@ -80,6 +104,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
     AuthCubit().updateActiveProfile(role: updatedRole);
     await AppPreferences.saveUser(updatedUser);
+    if (isClosed) return true;
 
     emit(state.copyWith(
       isCaptainMode: nextMode,
@@ -104,10 +129,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       phone: newPhone,
     );
 
-    // Save persistently to SharedPreferences
     await AppPreferences.saveUser(updatedUser);
-
-    // Update in-memory session
     AuthCubit().updateActiveProfile(
       fullName: newName,
       phone: newPhone,
@@ -121,6 +143,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       );
     } catch (_) {}
 
+    if (isClosed) return;
     emit(state.copyWith(
       user: updatedUser,
       isLoading: false,
@@ -142,6 +165,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   Future<void> logout() async {
     await AppPreferences.clearUser();
     AuthCubit().signOut();
+    if (isClosed) return;
     emit(state.copyWith(
       message: 'تم تسجيل الخروج بنجاح',
     ));

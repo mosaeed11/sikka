@@ -30,8 +30,12 @@ class _RideRequestsView extends StatelessWidget {
   const _RideRequestsView();
 
   String _toArabicDigits(int number) {
+    return _toArabicCount(number, minWidth: 2);
+  }
+
+  String _toArabicCount(int number, {int minWidth = 1}) {
     const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    final s = number.toString().padLeft(2, '0');
+    final s = minWidth > 1 ? number.toString().padLeft(minWidth, '0') : number.toString();
     return s.split('').map((char) {
       final val = int.tryParse(char);
       return val != null ? arabicDigits[val] : char;
@@ -60,17 +64,21 @@ class _RideRequestsView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // 2. Active Route Context Sub-header Banner
-                          _buildActiveRouteBanner(),
+                          _buildActiveRouteBanner(state),
 
                           const SizedBox(height: 16),
 
-                          // 3. SECTION 1: Urgent 10-Second Live Incoming Request Card
-                          _buildUrgentLiveRequestCard(context, state),
+                          // 3. SECTION 1: Urgent 10-Second Live Incoming Request Card (or clean empty state)
+                          if (state.hasPendingRequest)
+                            _buildUrgentLiveRequestCard(context, state)
+                          else
+                            _buildEmptyIncomingRequestsCard(),
 
-                          const SizedBox(height: 16),
-
-                          // 4. SECTION 2: Pending / Queued Request Card
-                          _buildPendingQueuedRequestCard(state),
+                          if (state.queuedPassengerName.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            // 4. SECTION 2: Pending / Queued Request Card
+                            _buildPendingQueuedRequestCard(state),
+                          ],
 
                           const SizedBox(height: 16),
 
@@ -195,8 +203,8 @@ class _RideRequestsView extends StatelessWidget {
     );
   }
 
-  /// 2. Active Route Context Sub-header Banner ("رحلة اليوم الحالية" • "٠٨:٣٠ ص • المعادي ← التجمع")
-  Widget _buildActiveRouteBanner() {
+  /// 2. Active Route Context Sub-header Banner
+  Widget _buildActiveRouteBanner(RideRequestsState state) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -230,8 +238,8 @@ class _RideRequestsView extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
+                    children: [
+                      const Text(
                         'رحلة اليوم الحالية',
                         style: TextStyle(
                           color: Color(0xFF6B7280),
@@ -239,10 +247,10 @@ class _RideRequestsView extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        '٠٨:٣٠ ص • المعادي ← التجمع',
-                        style: TextStyle(
+                        state.rideTitle,
+                        style: const TextStyle(
                           color: Color(0xFF141B2B),
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -294,6 +302,45 @@ class _RideRequestsView extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyIncomingRequestsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.hourglass_empty_rounded,
+            size: 36,
+            color: Color(0xFF3525CD),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'لا توجد طلبات ركوب فورية حالياً',
+            style: TextStyle(
+              color: Color(0xFF141B2B),
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: 4),
+          Text(
+            'ستظهر هنا طلبات الركاب فور إرسالها على رحلتك النشطة.',
+            style: TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 12,
+            ),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -465,9 +512,11 @@ class _RideRequestsView extends StatelessWidget {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    const Text(
-                                      'عمر خالد',
-                                      style: TextStyle(
+                                    Text(
+                                      state.requestPassengerName.isNotEmpty
+                                          ? state.requestPassengerName
+                                          : 'راكب سِكّة',
+                                      style: const TextStyle(
                                         color: Color(0xFF141B2B),
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -497,24 +546,24 @@ class _RideRequestsView extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: AlignmentDirectional.centerStart,
                                   child: Row(
-                                    children: const [
-                                      Icon(
+                                    children: [
+                                      const Icon(
                                         Icons.star_rounded,
                                         color: Color(0xFFF59E0B),
                                         size: 15,
                                       ),
-                                      SizedBox(width: 3),
+                                      const SizedBox(width: 3),
                                       Text(
-                                        '4.85',
-                                        style: TextStyle(
+                                        state.requestPassengerRating.toStringAsFixed(2),
+                                        style: const TextStyle(
                                           color: Color(0xFF141B2B),
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        '· ٣٤ رحلة سابقة',
+                                      const SizedBox(width: 4),
+                                      const Text(
+                                        '· راكب موثق',
                                         style: TextStyle(
                                           color: Color(0xFF6B7280),
                                           fontSize: 12,
@@ -542,16 +591,18 @@ class _RideRequestsView extends StatelessWidget {
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
+                        children: [
+                          const Icon(
                             Icons.event_seat_rounded,
                             color: Color(0xFF3525CD),
                             size: 14,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'مقعد واحد (١)',
-                            style: TextStyle(
+                            state.requestSeats == 1
+                                ? 'مقعد واحد (١)'
+                                : '${_toArabicCount(state.requestSeats)} مقاعد',
+                            style: const TextStyle(
                               color: Color(0xFF3525CD),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -682,9 +733,9 @@ class _RideRequestsView extends StatelessWidget {
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
+                              children: [
                                 // Pickup
-                                Text(
+                                const Text(
                                   'نقطة الركوب',
                                   style: TextStyle(
                                     color: Color(0xFF6B7280),
@@ -692,20 +743,22 @@ class _RideRequestsView extends StatelessWidget {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                SizedBox(height: 1),
+                                const SizedBox(height: 1),
                                 Text(
-                                  'محطة مترو المعادي (على طريقك تماماً)',
-                                  style: TextStyle(
+                                  state.requestPickup.isNotEmpty
+                                      ? state.requestPickup
+                                      : state.rideTitle,
+                                  style: const TextStyle(
                                     color: Color(0xFF141B2B),
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
 
-                                SizedBox(height: 14),
+                                const SizedBox(height: 14),
 
                                 // Drop-off
-                                Text(
+                                const Text(
                                   'نقطة النزول',
                                   style: TextStyle(
                                     color: Color(0xFF6B7280),
@@ -713,10 +766,12 @@ class _RideRequestsView extends StatelessWidget {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                SizedBox(height: 1),
+                                const SizedBox(height: 1),
                                 Text(
-                                  'شارع التسعين - عند الداون تاون',
-                                  style: TextStyle(
+                                  state.requestDropoff.isNotEmpty
+                                      ? state.requestDropoff
+                                      : 'وجهة الرحلة',
+                                  style: const TextStyle(
                                     color: Color(0xFF141B2B),
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
@@ -754,7 +809,7 @@ class _RideRequestsView extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${_toArabicDigits(state.requestFare)} ج.م',
+                          '${_toArabicCount(state.requestFare)} ج.م',
                           style: const TextStyle(
                             color: Color(0xFF3525CD),
                             fontSize: 20,
@@ -763,7 +818,7 @@ class _RideRequestsView extends StatelessWidget {
                         ),
                         if (state.requestSeats > 1)
                           Text(
-                            '(${_toArabicDigits(state.requestSeats)} مقاعد)',
+                            '(${_toArabicCount(state.requestSeats)} مقاعد)',
                             style: const TextStyle(
                               color: Color(0xFF6B7280),
                               fontSize: 10,
@@ -835,15 +890,15 @@ class _RideRequestsView extends StatelessWidget {
                                       behavior: SnackBarBehavior.floating,
                                       shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(10)),
-                                      content: const Row(
+                                      content: Row(
                                         children: [
-                                          Icon(Icons.check_circle_rounded,
+                                          const Icon(Icons.check_circle_rounded,
                                               color: Colors.white, size: 20),
-                                          SizedBox(width: 8),
+                                          const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
-                                              'تم قبول طلب عمر خالد بنجاح! اكتملت مقاعد الرحلة.',
-                                              style: TextStyle(
+                                              'تم قبول طلب ${state.requestPassengerName.isNotEmpty ? state.requestPassengerName : 'الراكب'} بنجاح!',
+                                              style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
@@ -1093,7 +1148,7 @@ class _RideRequestsView extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${state.requestSeats == 1 ? "مقعد واحد" : "${_toArabicDigits(state.requestSeats)} مقاعد"} • ${_toArabicDigits(state.requestFare)} ج.م',
+                        '${state.queuedRequestSeats == 1 ? "مقعد واحد" : "${_toArabicCount(state.queuedRequestSeats)} مقاعد"} • ${_toArabicCount(state.queuedRequestFare)} ج.م',
                         style: const TextStyle(
                           color: Color(0xFF6B7280),
                           fontSize: 12,
@@ -1113,16 +1168,16 @@ class _RideRequestsView extends StatelessWidget {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(
+                  children: [
+                    const Icon(
                       Icons.event_seat_rounded,
                       color: Color(0xFF3525CD),
                       size: 14,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
-                      '١ كرسي',
-                      style: TextStyle(
+                      '${_toArabicCount(state.queuedRequestSeats)} كرسي',
+                      style: const TextStyle(
                         color: Color(0xFF3525CD),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -1147,13 +1202,13 @@ class _RideRequestsView extends StatelessWidget {
               children: [
                 // Pickup
                 Row(
-                  children: const [
-                    CircleAvatar(
+                  children: [
+                    const CircleAvatar(
                       radius: 4,
                       backgroundColor: Color(0xFF3525CD),
                     ),
-                    SizedBox(width: 8),
-                    Text(
+                    const SizedBox(width: 8),
+                    const Text(
                       'الركوب: ',
                       style: TextStyle(
                         color: Color(0xFF6B7280),
@@ -1162,8 +1217,10 @@ class _RideRequestsView extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        'نزلة الدائري - أوتوستراد المعادي',
-                        style: TextStyle(
+                        state.requestPickup.isNotEmpty
+                            ? state.requestPickup
+                            : state.rideTitle,
+                        style: const TextStyle(
                           color: Color(0xFF141B2B),
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -1178,13 +1235,13 @@ class _RideRequestsView extends StatelessWidget {
 
                 // Drop-off
                 Row(
-                  children: const [
-                    CircleAvatar(
+                  children: [
+                    const CircleAvatar(
                       radius: 4,
                       backgroundColor: Color(0xFF141B2B),
                     ),
-                    SizedBox(width: 8),
-                    Text(
+                    const SizedBox(width: 8),
+                    const Text(
                       'النزول: ',
                       style: TextStyle(
                         color: Color(0xFF6B7280),
@@ -1193,8 +1250,10 @@ class _RideRequestsView extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        'التجمع الخامس - مجمع البنوك',
-                        style: TextStyle(
+                        state.requestDropoff.isNotEmpty
+                            ? state.requestDropoff
+                            : 'وجهة الرحلة',
+                        style: const TextStyle(
                           color: Color(0xFF141B2B),
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -1264,15 +1323,19 @@ class _RideRequestsView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: state.isAccepted
+                    color: state.isFull
                         ? const Color(0xFF22C55E).withValues(alpha: 0.15)
                         : const Color(0xFFF59E0B).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(9999),
                   ),
                   child: Text(
-                    state.isAccepted ? 'السيارة مكتملة بالكامل ✓' : 'فاضل كرسي واحد فقط',
+                    state.isFull
+                        ? 'السيارة مكتملة بالكامل ✓'
+                        : (state.totalCapacity - state.activeBookedSeats).clamp(0, state.totalCapacity) == 1
+                            ? 'فاضل كرسي واحد فقط'
+                            : '${_toArabicCount((state.totalCapacity - state.activeBookedSeats).clamp(0, state.totalCapacity))} مقاعد متاحة',
                     style: TextStyle(
-                      color: state.isAccepted
+                      color: state.isFull
                           ? const Color(0xFF22C55E)
                           : const Color(0xFFF59E0B),
                       fontSize: 11,
@@ -1301,7 +1364,7 @@ class _RideRequestsView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      state.isAccepted ? '٣ من ٣' : '٢ من ٣',
+                      '${_toArabicCount(state.activeBookedSeats)} من ${_toArabicCount(state.totalCapacity)}',
                       style: const TextStyle(
                         color: Color(0xFF141B2B),
                         fontSize: 16,
@@ -1320,34 +1383,26 @@ class _RideRequestsView extends StatelessWidget {
                   ],
                 ),
 
-                // 3 Seat Visual Cubes
+                // Dynamic Seat Visual Cubes
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Seat 1: Filled
-                    _buildSeatBox(
-                      seatNumber: '١',
-                      isFilled: true,
-                      label: '١',
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Seat 2: Filled
-                    _buildSeatBox(
-                      seatNumber: '٢',
-                      isFilled: true,
-                      label: '٢',
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Seat 3: Requested / Filled
-                    _buildSeatBox(
-                      seatNumber: '٣',
-                      isFilled: state.isAccepted,
-                      label: state.isAccepted ? '٣' : 'مطلوب',
-                      isRequested: !state.isAccepted,
-                    ),
-                  ],
+                  children: List.generate(state.totalCapacity.clamp(1, 4), (index) {
+                    final seatNum = index + 1;
+                    final isFilled = seatNum <= state.activeBookedSeats;
+                    final isRequested = !isFilled &&
+                        state.hasPendingRequest &&
+                        seatNum <= (state.currentlyBooked + state.requestSeats);
+                    final arNum = _toArabicCount(seatNum);
+                    return Padding(
+                      padding: EdgeInsets.only(right: index > 0 ? 8 : 0),
+                      child: _buildSeatBox(
+                        seatNumber: arNum,
+                        isFilled: isFilled,
+                        label: isRequested ? 'مطلوب' : arNum,
+                        isRequested: isRequested,
+                      ),
+                    );
+                  }),
                 ),
               ],
             ),
@@ -1367,13 +1422,22 @@ class _RideRequestsView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: state.confirmedPassengers
-                    .map((p) => _buildConfirmedPassengerPill(p))
-                    .toList(),
-              ),
+              if (state.confirmedPassengers.isEmpty)
+                const Text(
+                  'لا يوجد ركاب مؤكدون حتى الآن',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 12,
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: state.confirmedPassengers
+                      .map((p) => _buildConfirmedPassengerPill(p))
+                      .toList(),
+                ),
             ],
           ),
         ],

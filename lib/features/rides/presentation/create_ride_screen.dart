@@ -436,12 +436,12 @@ class _CreateRideView extends StatelessWidget {
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.directions_car_rounded, color: Color(0xFF3525CD), size: 14),
-                  SizedBox(width: 6),
+                children: [
+                  const Icon(Icons.directions_car_rounded, color: Color(0xFF3525CD), size: 14),
+                  const SizedBox(width: 6),
                   Text(
-                    'نيسان صني • أبيض',
-                    style: TextStyle(
+                    state.vehicleSummary,
+                    style: const TextStyle(
                       color: Color(0xFF141B2B),
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1084,9 +1084,11 @@ class _CreateRideView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
-            'سعة عربيتك: نيسان صني (٤ مقاعد ركاب كحد أقصى)',
-            style: TextStyle(
+          Text(
+            state.vehicleModel.isNotEmpty
+                ? 'سعة عربيتك: ${state.vehicleModel} (٤ مقاعد ركاب كحد أقصى)'
+                : 'حدد عدد المقاعد المتاحة للركاب (بحد أقصى ٤ مقاعد)',
+            style: const TextStyle(
               color: Color(0xFF464555),
               fontSize: 12,
             ),

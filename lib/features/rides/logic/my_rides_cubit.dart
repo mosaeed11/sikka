@@ -53,7 +53,7 @@ class MyRidesCubit extends Cubit<MyRidesState> {
     final effectiveId = userId ??
         user?.id ??
         SupabaseConfig.currentUserId ??
-        (captainMode ? 'captain_1' : 'user_01');
+        '';
 
     emit(state.copyWith(isLoading: true, isCaptain: captainMode));
 

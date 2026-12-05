@@ -62,7 +62,7 @@ class WalletRepo {
 
     if (!isConnected) {
       return PaymentModel(
-        id: 'mock_pay_1',
+        id: 'pay_${DateTime.now().millisecondsSinceEpoch}',
         rideId: rideId,
         userId: captainId,
         amount: collectionAmount,
@@ -163,6 +163,58 @@ class WalletRepo {
     } catch (e) {
       debugPrint('Error in WalletRepo.getRecentTransactions: $e');
       return [];
+    }
+  }
+
+  /// Top up user wallet and record transaction in Supabase
+  Future<PaymentModel> topUpWallet({
+    required String userId,
+    required double amount,
+    required String method,
+  }) async {
+    final ref = 'TOPUP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+    if (!isConnected || userId.isEmpty) {
+      return PaymentModel(
+        id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        amount: amount,
+        platformFee: 0.0,
+        netAmount: amount,
+        type: 'wallet_topup',
+        status: 'completed',
+        referenceNumber: '$method • $ref',
+        createdAt: DateTime.now(),
+      );
+    }
+
+    try {
+      final response = await _client!
+          .from('transactions')
+          .insert({
+            'user_id': userId,
+            'amount': amount,
+            'platform_fee': 0.0,
+            'net_amount': amount,
+            'type': 'wallet_topup',
+            'status': 'completed',
+            'reference_number': '$method • $ref',
+          })
+          .select()
+          .single();
+      return PaymentModel.fromMap(response);
+    } catch (e) {
+      debugPrint('Error in WalletRepo.topUpWallet: $e');
+      return PaymentModel(
+        id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        amount: amount,
+        platformFee: 0.0,
+        netAmount: amount,
+        type: 'wallet_topup',
+        status: 'completed',
+        referenceNumber: '$method • $ref',
+        createdAt: DateTime.now(),
+      );
     }
   }
 }

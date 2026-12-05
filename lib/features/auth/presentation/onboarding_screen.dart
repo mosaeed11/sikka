@@ -710,7 +710,7 @@ class _OnboardingPageTwo extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    'الكابتن أحمد في الطريق • ٠٧:٣٠ ص',
+                                    'رحلة مشتركة موثقة • ٠٧:٣٠ ص',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textMuted,
@@ -1017,7 +1017,7 @@ class _OnboardingPageThree extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'سارة م. (راكبة متطابقة)',
+                                    'راكب متطابق على نفس المسار',
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
@@ -1025,7 +1025,7 @@ class _OnboardingPageThree extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    'تقييم ٤.٩ ★ • شاركت ٤٢ رحلة',
+                                    'تقييم عالي ★ • هوية موثقة',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textMuted,

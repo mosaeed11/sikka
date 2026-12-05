@@ -81,7 +81,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildClickableRow(
                   icon: Icons.phone_android_rounded,
                   title: 'رقم الموبايل',
-                  value: user?.phone ?? '01012345678',
+                  value: (user?.phone != null && user!.phone!.isNotEmpty)
+                  ? user.phone!
+                  : 'غير مسجل',
                   onTap: () => _showEditAccountDataModal(user),
                 ),
                 const Divider(height: 1, indent: 48, color: AppColors.border),

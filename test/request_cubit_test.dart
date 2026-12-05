@@ -21,7 +21,7 @@ void main() {
       expect(cubit.state.isAccepted, isFalse);
       expect(cubit.state.captainName, 'كابتن سِكّة');
       expect(cubit.state.seatsBooked, 1);
-      expect(cubit.state.totalFare, 45.0);
+      expect(cubit.state.totalFare, 0.0);
     });
 
     test('tick decrements secondsRemaining until zero and expires', () {

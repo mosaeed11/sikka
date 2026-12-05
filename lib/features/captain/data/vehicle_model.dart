@@ -44,8 +44,8 @@ class VehicleModel extends Equatable {
     return VehicleModel(
       id: map['id']?.toString() ?? '',
       captainId: map['captain_id']?.toString() ?? '',
-      vehicleModel: map['vehicle_model']?.toString() ?? 'نيسان صني',
-      licensePlate: map['license_plate']?.toString() ?? 'أ ب ج ١٢٣',
+      vehicleModel: map['vehicle_model']?.toString() ?? '',
+      licensePlate: map['license_plate']?.toString() ?? '',
       vehicleColor: map['vehicle_color']?.toString(),
       seatsCapacity: (map['seats_capacity'] as num?)?.toInt() ?? 4,
       hasAc: map['has_ac'] != false,
@@ -80,6 +80,37 @@ class VehicleModel extends Equatable {
       if (vehicleLicenseBack != null) 'vehicle_license_back': vehicleLicenseBack,
       'status': status,
     };
+  }
+
+  VehicleModel copyWith({
+    String? id,
+    String? captainId,
+    String? vehicleModel,
+    String? licensePlate,
+    String? vehicleColor,
+    int? seatsCapacity,
+    bool? hasAc,
+    bool? smokingAllowed,
+    String? status,
+  }) {
+    return VehicleModel(
+      id: id ?? this.id,
+      captainId: captainId ?? this.captainId,
+      vehicleModel: vehicleModel ?? this.vehicleModel,
+      licensePlate: licensePlate ?? this.licensePlate,
+      vehicleColor: vehicleColor ?? this.vehicleColor,
+      seatsCapacity: seatsCapacity ?? this.seatsCapacity,
+      hasAc: hasAc ?? this.hasAc,
+      smokingAllowed: smokingAllowed ?? this.smokingAllowed,
+      nationalIdFront: nationalIdFront,
+      nationalIdBack: nationalIdBack,
+      driverLicenseFront: driverLicenseFront,
+      driverLicenseBack: driverLicenseBack,
+      vehicleLicenseFront: vehicleLicenseFront,
+      vehicleLicenseBack: vehicleLicenseBack,
+      status: status ?? this.status,
+      createdAt: createdAt,
+    );
   }
 
   @override

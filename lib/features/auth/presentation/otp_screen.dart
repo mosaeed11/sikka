@@ -14,7 +14,7 @@ class OtpScreen extends StatefulWidget {
 
   const OtpScreen({
     super.key,
-    this.phoneNumber = '01012345678',
+    this.phoneNumber = '',
   });
 
   @override

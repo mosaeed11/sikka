@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../bookings/data/requests_repo.dart';
 import 'ride_model.dart';
 
 /// Repository for Carpool Rides (إنشاء الرحلات والبحث والتطابق الحقيقي عبر سوبابيز)
@@ -200,29 +201,37 @@ class RidesRepo {
 
   /// Fetch rides booked by a passenger from ride_requests
   Future<List<RideModel>> getPassengerBookedRides(String passengerId) async {
-    if (!isConnected || passengerId.isEmpty) {
-      return [];
-    }
+    final List<RideModel> list = [];
 
-    try {
-      final response = await _client!
-          .from('ride_requests')
-          .select('status, rides(*, profiles:captain_id (full_name, avatar_url, rating))')
-          .eq('passenger_id', passengerId)
-          .order('created_at', ascending: false);
+    if (isConnected && passengerId.isNotEmpty) {
+      try {
+        final response = await _client!
+            .from('ride_requests')
+            .select('status, rides(*, profiles:captain_id (full_name, avatar_url, rating))')
+            .eq('passenger_id', passengerId)
+            .order('created_at', ascending: false);
 
-      final List<RideModel> list = [];
-      for (final row in (response as List)) {
-        final rideMap = row['rides'] as Map<String, dynamic>?;
-        if (rideMap != null) {
-          list.add(RideModel.fromMap(rideMap));
+        for (final row in (response as List)) {
+          final rideMap = row['rides'] as Map<String, dynamic>?;
+          if (rideMap != null) {
+            list.add(RideModel.fromMap(rideMap));
+          }
         }
+      } catch (e) {
+        debugPrint('Error in RidesRepo.getPassengerBookedRides: $e');
       }
-      return list;
-    } catch (e) {
-      debugPrint('Error in RidesRepo.getPassengerBookedRides: $e');
-      return [];
     }
+
+    // Merge session requests if any
+    for (final req in RequestsRepo.sessionRequests) {
+      if (passengerId.isNotEmpty && req.passengerId != passengerId) continue;
+      final match = _dynamicRides.where((r) => r.id == req.rideId).toList();
+      if (match.isNotEmpty && !list.any((r) => r.id == match.first.id)) {
+        list.add(match.first);
+      }
+    }
+
+    return list;
   }
 
   /// Cancel a ride locally and in Supabase

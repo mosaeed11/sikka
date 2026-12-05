@@ -7,6 +7,7 @@ import '../../../core/storage/app_preferences.dart';
 import '../../../core/utils/egyptian_locations.dart';
 import '../../../core/utils/validators.dart';
 import '../../auth/logic/auth_cubit.dart';
+import '../../captain/data/captain_repo.dart';
 import '../data/ride_model.dart';
 import '../data/rides_repo.dart';
 import 'create_ride_state.dart';
@@ -14,13 +15,34 @@ import 'create_ride_state.dart';
 /// Cubit for Screen 06: Create Ride (اعمل رحلة - نشر مسار جديد)
 class CreateRideCubit extends Cubit<CreateRideState> {
   final RidesRepo _ridesRepo;
+  final CaptainRepo _captainRepo;
   final RoadRoutingService _routingService;
 
-  CreateRideCubit({RidesRepo? ridesRepo, RoadRoutingService? routingService})
-      : _ridesRepo = ridesRepo ?? RidesRepo(),
+  CreateRideCubit({
+    RidesRepo? ridesRepo,
+    CaptainRepo? captainRepo,
+    RoadRoutingService? routingService,
+  })  : _ridesRepo = ridesRepo ?? RidesRepo(),
+        _captainRepo = captainRepo ?? CaptainRepo(),
         _routingService = routingService ?? RoadRoutingService.instance,
         super(CreateRideState()) {
     _initInitialRoute();
+    _loadCaptainVehicle();
+  }
+
+  Future<void> _loadCaptainVehicle() async {
+    final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+    final uid = user?.id ?? SupabaseConfig.currentUserId;
+    if (uid == null || uid.isEmpty) return;
+
+    final vehicle = await _captainRepo.getMyVehicle(uid);
+    if (!isClosed && vehicle != null) {
+      emit(state.copyWith(
+        vehicleModel: vehicle.vehicleModel,
+        vehicleColor: vehicle.vehicleColor,
+        vehiclePlate: vehicle.licensePlate,
+      ));
+    }
   }
 
   void _initInitialRoute() {
@@ -174,7 +196,7 @@ class CreateRideCubit extends Cubit<CreateRideState> {
     final activeCaptainId = captainId ??
         currentCaptain?.id ??
         SupabaseConfig.currentUserId ??
-        'captain_1';
+        '';
     final activeCaptainName = currentCaptain?.fullName ?? 'كابتن سِكّة';
     final activeRating = currentCaptain?.rating ?? 4.9;
 
@@ -183,6 +205,9 @@ class CreateRideCubit extends Cubit<CreateRideState> {
       captainId: activeCaptainId,
       captainName: activeCaptainName,
       captainRating: activeRating,
+      carModel: state.vehicleModel,
+      carColor: state.vehicleColor,
+      carPlate: state.vehiclePlate,
       pickupTitle: pickupTitle ?? state.pickupTitle,
       pickupLat: pickupLat ?? state.pickupLat,
       pickupLng: pickupLng ?? state.pickupLng,

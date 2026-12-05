@@ -135,7 +135,7 @@ ALTER TABLE public.rides ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Anyone can view scheduled and ongoing rides"
     ON public.rides FOR SELECT
     TO authenticated
-    USING (status IN ('scheduled', 'ongoing'));
+    USING (status IN ('scheduled', 'ongoing') OR auth.uid() = captain_id);
 
 CREATE POLICY "Captains can insert rides"
     ON public.rides FOR INSERT
@@ -249,3 +249,64 @@ CREATE INDEX IF NOT EXISTS idx_rides_pickup_dropoff ON public.rides(pickup_title
 CREATE INDEX IF NOT EXISTS idx_ride_requests_ride_id ON public.ride_requests(ride_id);
 CREATE INDEX IF NOT EXISTS idx_ride_requests_status ON public.ride_requests(status);
 CREATE INDEX IF NOT EXISTS idx_profiles_role ON public.profiles(role);
+
+-- ==============================================================================
+-- 10. NOTIFICATIONS TABLE (الإشعارات المباشرة للمستخدمين)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'system',
+    route_info TEXT,
+    action_route TEXT,
+    action_text TEXT,
+    is_read BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
+);
+
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view their own notifications"
+    ON public.notifications FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own notifications"
+    ON public.notifications FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete their own notifications"
+    ON public.notifications FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- ==============================================================================
+-- 11. RATINGS TABLE (تقييمات الرحلات والكباتن)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.ratings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ride_id UUID REFERENCES public.rides(id) ON DELETE CASCADE,
+    reviewer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    reviewee_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    score NUMERIC(2, 1) NOT NULL CHECK (score >= 1.0 AND score <= 5.0),
+    feedback TEXT,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
+);
+
+ALTER TABLE public.ratings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can read ratings"
+    ON public.ratings FOR SELECT
+    TO authenticated
+    USING (true);
+
+CREATE POLICY "Users can submit their own ratings"
+    ON public.ratings FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = reviewer_id);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON public.notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_ratings_reviewee_id ON public.ratings(reviewee_id);

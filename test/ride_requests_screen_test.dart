@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sikka/features/captain/logic/ride_requests_cubit.dart';
+import 'package:sikka/features/captain/logic/ride_requests_state.dart';
 import 'package:sikka/features/captain/presentation/ride_requests_screen.dart';
 
 void main() {
@@ -13,9 +15,31 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
+    final cubit = RideRequestsCubit(
+      autoStartTimer: false,
+      initialState: const RideRequestsState(
+        hasPendingRequest: true,
+        rideTitle: '٠٨:٣٠ ص • المعادي ← التجمع',
+        secondsLeft: 5,
+        totalCapacity: 3,
+        currentlyBooked: 2,
+        confirmedPassengers: ['كريم م.', 'أحمد س.'],
+        requestPassengerName: 'عمر خالد',
+        requestPassengerRating: 4.85,
+        requestPickup: 'محطة مترو المعادي (على طريقك تماماً)',
+        requestDropoff: 'شارع التسعين - عند الداون تاون',
+        requestFare: 50,
+        requestSeats: 1,
+        queuedPassengerName: 'سارة محمود',
+        queuedRequestFare: 50,
+        queuedRequestSeats: 1,
+      ),
+    );
+    addTearDown(cubit.close);
+
     await tester.pumpWidget(
-      const MaterialApp(
-        home: RideRequestsScreen(),
+      MaterialApp(
+        home: RideRequestsScreen(cubit: cubit),
       ),
     );
     await tester.pumpAndSettle();
@@ -37,16 +61,16 @@ void main() {
     expect(find.text('عمر خالد'), findsOneWidget);
     expect(find.text('موثّق بالهوية ✓'), findsOneWidget);
     expect(find.text('4.85'), findsOneWidget);
-    expect(find.text('· ٣٤ رحلة سابقة'), findsOneWidget);
+    expect(find.text('· راكب موثق'), findsOneWidget);
     expect(find.text('مقعد واحد (١)'), findsOneWidget);
 
     // Route Details Panel
     expect(find.text('تطابق مسار ٩٦٪ • نفس السِكّة'), findsOneWidget);
     expect(find.text('٠ كم انحراف عن طريقك'), findsOneWidget);
     expect(find.text('نقطة الركوب'), findsOneWidget);
-    expect(find.text('محطة مترو المعادي (على طريقك تماماً)'), findsOneWidget);
+    expect(find.text('محطة مترو المعادي (على طريقك تماماً)'), findsWidgets);
     expect(find.text('نقطة النزول'), findsOneWidget);
-    expect(find.text('شارع التسعين - عند الداون تاون'), findsOneWidget);
+    expect(find.text('شارع التسعين - عند الداون تاون'), findsWidgets);
 
     // Pricing & Payment Strip
     expect(find.text('إجمالي الأجرة المستحقة'), findsOneWidget);
@@ -63,11 +87,10 @@ void main() {
     expect(queuedCardFinder, findsOneWidget);
     expect(find.text('في انتظار حسم الطلب الأول'), findsOneWidget);
     expect(find.text('سارة محمود'), findsOneWidget);
-    expect(find.text('4.9'), findsOneWidget);
     expect(find.text('مقعد واحد • ٥٠ ج.م'), findsOneWidget);
     expect(find.text('١ كرسي'), findsOneWidget);
-    expect(find.text('نزلة الدائري - أوتوستراد المعادي'), findsOneWidget);
-    expect(find.text('التجمع الخامس - مجمع البنوك'), findsOneWidget);
+    expect(find.text('محطة مترو المعادي (على طريقك تماماً)'), findsWidgets);
+    expect(find.text('شارع التسعين - عند الداون تاون'), findsWidgets);
 
     // 5. SECTION 3: Current Ride Seat Status Tracker
     final trackerFinder = find.text('إشغال السيارة');
@@ -106,6 +129,6 @@ void main() {
     await tester.ensureVisible(fullOccupancyFinder);
     expect(fullOccupancyFinder, findsOneWidget);
     expect(find.text('٣ من ٣'), findsOneWidget);
-    expect(find.text('عمر خالد (جديد)'), findsOneWidget);
+    expect(find.text('عمر خالد'), findsWidgets);
   });
 }

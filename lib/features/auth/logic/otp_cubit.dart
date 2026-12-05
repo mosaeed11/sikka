@@ -7,10 +7,9 @@ class OtpCubit extends Cubit<OtpState> {
 
   OtpCubit({String? phoneNumber})
       : super(OtpState(
-          phoneNumber: phoneNumber ?? '01012345678',
-          // Seed with Figma's 4 digits preview: 4, 9, 2, 1
-          digits: const ['4', '9', '2', '1', '', ''],
-          focusedIndex: 4,
+          phoneNumber: phoneNumber ?? '',
+          digits: const ['', '', '', '', '', ''],
+          focusedIndex: 0,
         )) {
     startCountdown();
   }

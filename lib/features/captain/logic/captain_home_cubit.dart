@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/storage/app_preferences.dart';
 import '../../auth/logic/auth_cubit.dart';
+import '../../bookings/data/requests_repo.dart';
 import '../../rides/data/rides_repo.dart';
 import '../../wallet/data/wallet_repo.dart';
 import 'captain_home_state.dart';
@@ -10,15 +11,20 @@ import 'captain_home_state.dart';
 class CaptainHomeCubit extends Cubit<CaptainHomeState> {
   final RidesRepo _ridesRepo;
   final WalletRepo _walletRepo;
+  final RequestsRepo _requestsRepo;
 
   CaptainHomeCubit({
     RidesRepo? ridesRepo,
     WalletRepo? walletRepo,
+    RequestsRepo? requestsRepo,
     CaptainHomeState? initialState,
   })  : _ridesRepo = ridesRepo ?? RidesRepo(),
         _walletRepo = walletRepo ?? WalletRepo(),
+        _requestsRepo = requestsRepo ?? RequestsRepo(),
         super(initialState ?? const CaptainHomeState()) {
-    loadCaptainData();
+    if (initialState == null) {
+      loadCaptainData();
+    }
   }
 
   /// Switch bottom navigation tab
@@ -36,7 +42,7 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState> {
     emit(state.copyWith(pendingRequest: () => null));
   }
 
-  /// Load live active rides for Captain from Supabase
+  /// Load live active rides, pending requests, and financial summary for Captain from Supabase
   Future<void> loadCaptainData({String? captainId}) async {
     try {
       final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
@@ -59,6 +65,10 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState> {
         final period = hour >= 12 ? 'م' : 'ص';
         final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
 
+        final acceptedNames = await _requestsRepo.getAcceptedPassengerNamesForRide(first.id);
+        final pendingList = await _requestsRepo.getPendingRequestsForRide(first.id);
+        if (isClosed) return;
+
         emit(state.copyWith(
           upcomingRide: () => CaptainUpcomingRide(
             time: '$displayHour:$minute $period',
@@ -67,15 +77,25 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState> {
             dropoffPoint: first.dropoffTitle,
             totalSeats: first.totalSeats,
             bookedSeats: first.totalSeats - first.availableSeats,
+            confirmedPassengers: acceptedNames,
           ),
+          pendingRequest: () => pendingList.isNotEmpty
+              ? CaptainPendingRequest(
+                  passengerName: pendingList.first.passengerName,
+                  route: '${first.pickupTitle} ← ${first.dropoffTitle}',
+                  rating: pendingList.first.passengerRating.toStringAsFixed(1),
+                  secondsRemaining: 10,
+                )
+              : null,
         ));
       } else {
         emit(state.copyWith(
           upcomingRide: () => null,
+          pendingRequest: () => null,
         ));
       }
 
-      // Load actual financial summary
+      // Load actual financial summary from Supabase
       final balanceData = await _walletRepo.getCaptainBalance(effectiveCaptainId);
       if (isClosed) return;
       final totalEarned = (balanceData['total_earned'] as num?)?.round() ?? 0;

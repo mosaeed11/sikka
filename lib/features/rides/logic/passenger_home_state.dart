@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../data/ride_model.dart';
 
 /// Data model representing an upcoming confirmed ride for the passenger
 class UpcomingRideInfo extends Equatable {
@@ -73,6 +74,7 @@ class PassengerHomeState extends Equatable {
   final String selectedQuickChip;
   final UpcomingRideInfo? upcomingRide;
   final List<PreviousRideInfo> previousRides;
+  final List<RideModel> activeNearbyRides;
   final bool isLoading;
   final String? errorMessage;
 
@@ -83,6 +85,7 @@ class PassengerHomeState extends Equatable {
     this.selectedQuickChip = '',
     this.upcomingRide,
     this.previousRides = const [],
+    this.activeNearbyRides = const [],
     this.isLoading = false,
     this.errorMessage,
   });
@@ -94,6 +97,7 @@ class PassengerHomeState extends Equatable {
     String? selectedQuickChip,
     UpcomingRideInfo? upcomingRide,
     List<PreviousRideInfo>? previousRides,
+    List<RideModel>? activeNearbyRides,
     bool? isLoading,
     String? errorMessage,
   }) {
@@ -104,6 +108,7 @@ class PassengerHomeState extends Equatable {
       selectedQuickChip: selectedQuickChip ?? this.selectedQuickChip,
       upcomingRide: upcomingRide ?? this.upcomingRide,
       previousRides: previousRides ?? this.previousRides,
+      activeNearbyRides: activeNearbyRides ?? this.activeNearbyRides,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
     );
@@ -117,6 +122,7 @@ class PassengerHomeState extends Equatable {
         selectedQuickChip,
         upcomingRide,
         previousRides,
+        activeNearbyRides,
         isLoading,
         errorMessage,
       ];

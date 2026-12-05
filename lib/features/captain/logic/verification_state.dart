@@ -19,7 +19,7 @@ class VerificationDocItem extends Equatable {
     required this.title,
     required this.description,
     required this.expiryDate,
-    this.status = DocumentStatus.approved,
+    this.status = DocumentStatus.pending,
   });
 
   VerificationDocItem copyWith({
@@ -51,9 +51,9 @@ class VerificationState extends Equatable {
   final String? message;
 
   const VerificationState({
-    this.isFullyVerified = true,
-    this.captainName = 'أحمد محمد',
-    this.nationalIdMasked = '٢٩٥٠٨١٢******',
+    this.isFullyVerified = false,
+    this.captainName = '',
+    this.nationalIdMasked = '',
     this.documents = const [],
     this.isLoading = false,
     this.message,

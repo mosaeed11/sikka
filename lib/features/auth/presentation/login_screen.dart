@@ -338,12 +338,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             // OTP Login Alternative
                             OutlinedButton.icon(
                               onPressed: () {
+                                if (state.phone.trim().isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('أدخل رقم الموبايل أولاً للمتابعة برمز التحقق'),
+                                    ),
+                                  );
+                                  return;
+                                }
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => OtpScreen(
-                                      phoneNumber: state.phone.isNotEmpty
-                                          ? state.phone
-                                          : '01012345678',
+                                      phoneNumber: state.phone.trim(),
                                     ),
                                   ),
                                 );

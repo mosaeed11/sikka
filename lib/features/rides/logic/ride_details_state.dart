@@ -13,6 +13,10 @@ class RideDetailsState extends Equatable {
   final int seatsCount; // عدد المقاعد المحجوزة
   final String rideId;
   final String captainName;
+  final double captainRating;
+  final String carModel;
+  final String carColor;
+  final String carPlate;
   final String pickupLocation;
   final String dropoffLocation;
   final bool isBookingSubmitted;
@@ -24,8 +28,12 @@ class RideDetailsState extends Equatable {
     this.paymentMethod = PaymentMethod.cash,
     this.fare = 45,
     this.seatsCount = 1,
-    this.rideId = 'ride_1',
+    this.rideId = '',
     this.captainName = 'كابتن سِكّة',
+    this.captainRating = 5.0,
+    this.carModel = '',
+    this.carColor = '',
+    this.carPlate = '',
     this.pickupLocation = 'محطة مترو المعادي (شارع ٩)',
     this.dropoffLocation = 'التجمع الخامس (شارع التسعين الجنوبي)',
     this.isBookingSubmitted = false,
@@ -43,6 +51,10 @@ class RideDetailsState extends Equatable {
     int? seatsCount,
     String? rideId,
     String? captainName,
+    double? captainRating,
+    String? carModel,
+    String? carColor,
+    String? carPlate,
     String? pickupLocation,
     String? dropoffLocation,
     bool? isBookingSubmitted,
@@ -56,11 +68,15 @@ class RideDetailsState extends Equatable {
       seatsCount: seatsCount ?? this.seatsCount,
       rideId: rideId ?? this.rideId,
       captainName: captainName ?? this.captainName,
+      captainRating: captainRating ?? this.captainRating,
+      carModel: carModel ?? this.carModel,
+      carColor: carColor ?? this.carColor,
+      carPlate: carPlate ?? this.carPlate,
       pickupLocation: pickupLocation ?? this.pickupLocation,
       dropoffLocation: dropoffLocation ?? this.dropoffLocation,
       isBookingSubmitted: isBookingSubmitted ?? this.isBookingSubmitted,
       isLoading: isLoading ?? this.isLoading,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: errorMessage,
     );
   }
 
@@ -72,6 +88,10 @@ class RideDetailsState extends Equatable {
         seatsCount,
         rideId,
         captainName,
+        captainRating,
+        carModel,
+        carColor,
+        carPlate,
         pickupLocation,
         dropoffLocation,
         isBookingSubmitted,

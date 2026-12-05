@@ -778,7 +778,7 @@ class _BookingConfirmationView extends StatelessWidget {
                           AppRoutes.activeRide,
                           extra: RideModel(
                             id: state.rideId,
-                            captainId: 'captain_1',
+                            captainId: '',
                             captainName: state.captainName,
                             captainRating: state.captainRating,
                             pickupTitle: state.pickupTitle,

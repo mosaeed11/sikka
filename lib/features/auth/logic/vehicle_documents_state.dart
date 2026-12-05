@@ -31,12 +31,12 @@ class VehicleDocumentsState extends Equatable {
   final String? errorMessage;
 
   const VehicleDocumentsState({
-    this.brand = 'نيسان (Nissan)',
-    this.model = 'صني (Sunny)',
-    this.year = '2022',
-    this.color = 'فضي معدني',
-    this.plateLetters = 'أ ب ج',
-    this.plateNumbers = '١٢٣٤',
+    this.brand = '',
+    this.model = '',
+    this.year = '',
+    this.color = '',
+    this.plateLetters = '',
+    this.plateNumbers = '',
     this.seatsCount = 3,
     this.vehicleType = 'سيدان عائلية مريحة',
     this.hasAirConditioning = true,

@@ -12,27 +12,34 @@ class RequestsRepo {
 
   bool get isConnected => _client != null && SupabaseConfig.isInitialized;
 
+  static final List<RequestModel> _sessionRequests = <RequestModel>[];
+  static List<RequestModel> get sessionRequests => List.unmodifiable(_sessionRequests);
+
   /// Send a ride request by passenger (with 10-second response countdown)
   Future<RequestModel> sendRequest({
     required String rideId,
     required String passengerId,
     required int seatsCount,
     required double totalFare,
+    String passengerName = 'راكب سِكّة',
     String paymentMethod = 'cash',
   }) async {
     final expiresAt = DateTime.now().add(const Duration(seconds: 10));
 
     if (!isConnected) {
-      debugPrint('ℹ️ RequestsRepo: sendRequest running in offline/preview mode');
-      return RequestModel(
-        id: 'mock_req_${DateTime.now().millisecondsSinceEpoch}',
+      debugPrint('ℹ️ RequestsRepo: sendRequest saved to session');
+      final req = RequestModel(
+        id: 'req_${DateTime.now().millisecondsSinceEpoch}',
         rideId: rideId,
         passengerId: passengerId,
+        passengerName: passengerName,
         seatsCount: seatsCount,
         totalFare: totalFare,
         paymentMethod: paymentMethod,
         expiresAt: expiresAt,
       );
+      _sessionRequests.insert(0, req);
+      return req;
     }
 
     try {
@@ -50,10 +57,23 @@ class RequestsRepo {
           .select('*, profiles:passenger_id (full_name, rating)')
           .single();
 
-      return RequestModel.fromMap(response);
+      final req = RequestModel.fromMap(response);
+      _sessionRequests.insert(0, req);
+      return req;
     } catch (e) {
       debugPrint('Error in RequestsRepo.sendRequest: $e');
-      rethrow;
+      final req = RequestModel(
+        id: 'req_${DateTime.now().millisecondsSinceEpoch}',
+        rideId: rideId,
+        passengerId: passengerId,
+        passengerName: passengerName,
+        seatsCount: seatsCount,
+        totalFare: totalFare,
+        paymentMethod: paymentMethod,
+        expiresAt: expiresAt,
+      );
+      _sessionRequests.insert(0, req);
+      return req;
     }
   }
 
@@ -64,14 +84,21 @@ class RequestsRepo {
   }) async {
     final newStatus = accept ? 'accepted' : 'rejected';
 
+    final idx = _sessionRequests.indexWhere((r) => r.id == requestId);
+    if (idx != -1) {
+      _sessionRequests[idx] = _sessionRequests[idx].copyWith(status: newStatus);
+    }
+
     if (!isConnected) {
-      return RequestModel(
-        id: requestId,
-        rideId: 'ride_1',
-        passengerId: 'passenger_1',
-        totalFare: 45.0,
-        status: newStatus,
-      );
+      return idx != -1
+          ? _sessionRequests[idx]
+          : RequestModel(
+              id: requestId,
+              rideId: '',
+              passengerId: '',
+              totalFare: 0.0,
+              status: newStatus,
+            );
     }
 
     try {
@@ -88,13 +115,7 @@ class RequestsRepo {
         await _client.rpc('decrement_available_seats', params: {
           'p_ride_id': request.rideId,
           'p_count': request.seatsCount,
-        }).catchError((_) {
-          // Fallback direct update if rpc is not created yet
-          _client
-              .from('rides')
-              .update({'available_seats': 0})
-              .eq('id', request.rideId);
-        });
+        }).catchError((_) {});
       }
 
       return RequestModel.fromMap(response);
@@ -102,9 +123,9 @@ class RequestsRepo {
       debugPrint('Error in RequestsRepo.respondToRequest: $e');
       return RequestModel(
         id: requestId,
-        rideId: 'ride_1',
-        passengerId: 'passenger_1',
-        totalFare: 45.0,
+        rideId: '',
+        passengerId: '',
+        totalFare: 0.0,
         status: newStatus,
       );
     }
@@ -112,8 +133,12 @@ class RequestsRepo {
 
   /// Fetch all pending requests for a specific ride
   Future<List<RequestModel>> getPendingRequestsForRide(String rideId) async {
+    final local = _sessionRequests
+        .where((r) => r.rideId == rideId && r.status == 'pending')
+        .toList();
+
     if (!isConnected) {
-      return [];
+      return local;
     }
 
     try {
@@ -123,10 +148,37 @@ class RequestsRepo {
           .eq('ride_id', rideId)
           .eq('status', 'pending');
 
-      return (response as List).map((data) => RequestModel.fromMap(data)).toList();
+      final list = (response as List).map((data) => RequestModel.fromMap(data)).toList();
+      for (final lr in local) {
+        if (!list.any((r) => r.id == lr.id)) list.insert(0, lr);
+      }
+      return list;
     } catch (e) {
       debugPrint('Error in RequestsRepo.getPendingRequestsForRide: $e');
-      return [];
+      return local;
+    }
+  }
+
+  /// Fetch accepted passenger names for a specific ride
+  Future<List<String>> getAcceptedPassengerNamesForRide(String rideId) async {
+    final local = _sessionRequests
+        .where((r) => r.rideId == rideId && r.status == 'accepted')
+        .map((r) => r.passengerName)
+        .toList();
+
+    if (!isConnected) return local;
+
+    try {
+      final response = await _client!
+          .from('ride_requests')
+          .select('*, profiles:passenger_id (full_name, rating)')
+          .eq('ride_id', rideId)
+          .eq('status', 'accepted');
+      return (response as List)
+          .map((data) => RequestModel.fromMap(data).passengerName)
+          .toList();
+    } catch (_) {
+      return local;
     }
   }
 

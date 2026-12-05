@@ -23,7 +23,7 @@ class AuthRepo {
     if (!isConnected) {
       debugPrint('ℹ️ AuthRepo: Running in offline/mock mode for signUp');
       return UserModel(
-        id: 'mock_user_${DateTime.now().millisecondsSinceEpoch}',
+        id: 'user_${DateTime.now().millisecondsSinceEpoch}',
         fullName: fullName,
         phone: phone,
         role: role,
@@ -144,7 +144,6 @@ class AuthRepo {
           UserModel(
             id: userId,
             fullName: 'مستخدم سِكّة',
-            phone: '01012345678',
             role: 'passenger',
             rating: 5.0,
           );

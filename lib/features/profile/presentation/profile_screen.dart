@@ -153,13 +153,17 @@ class _ProfileView extends StatelessWidget {
                     _buildActionItem(
                       icon: Icons.directions_car_filled_outlined,
                       title: 'عربيتي (بيانات وفحص المركبة)',
-                      subtitle: 'تويوتا كورولا فضي • س ق ل ٧٤٢',
+                      subtitle: state.vehicle != null && state.vehicle!.vehicleModel.isNotEmpty
+                          ? '${state.vehicle!.vehicleModel}${state.vehicle!.licensePlate.isNotEmpty ? ' • ${state.vehicle!.licensePlate}' : ''}'
+                          : 'لم يتم تسجيل مركبة بعد',
                       onTap: () => context.push(AppRoutes.captainVehicle),
                     ),
                     _buildActionItem(
                       icon: Icons.document_scanner_outlined,
                       title: 'حالة التحقق ورخصة القيادة',
-                      subtitle: 'رخصة سارية حتى ٢٠٢٧',
+                      subtitle: (state.isVerified || state.user.isCaptainVerified)
+                          ? 'مستندات موثقة وسارية ✓'
+                          : 'قيد المراجعة أو غير مكتملة',
                       onTap: () => context.push(AppRoutes.captainVerification),
                     ),
                     if (state.isCaptainMode)
@@ -215,7 +219,7 @@ class _ProfileView extends StatelessWidget {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'الدعم الفني: تواصل معنا عبر واتساب 01012345678',
+                              'الدعم الفني: تواصل معنا عبر البريد support@sikka.app',
                               style: TextStyle(fontFamily: 'Cairo'),
                             ),
                           ),
@@ -344,7 +348,11 @@ class _ProfileView extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  _formatArabicDigits(state.user.phone ?? '01012345678'),
+                  _formatArabicDigits(
+                    (state.user.phone != null && state.user.phone!.isNotEmpty)
+                        ? state.user.phone!
+                        : 'غير مسجل',
+                  ),
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 13,
@@ -357,7 +365,7 @@ class _ProfileView extends StatelessWidget {
                     const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
                     const SizedBox(width: 4),
                     Text(
-                      '${_formatArabicDigits(state.user.rating.toStringAsFixed(1))} (٤٢ تقييم)',
+                      '${_formatArabicDigits(state.user.rating.toStringAsFixed(1))} ★',
                       style: const TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 12,

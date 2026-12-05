@@ -35,7 +35,7 @@ void main() {
 
       expect(cubit.state.isCaptainMode, false);
       expect(cubit.state.user.fullName, 'محمد سعيد');
-      expect(cubit.state.commitmentRate, 98);
+      expect(cubit.state.commitmentRate, 100);
       cubit.close();
     });
 

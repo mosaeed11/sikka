@@ -70,9 +70,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => OtpScreen(
-                    phoneNumber: state.phone.isNotEmpty
-                        ? state.phone
-                        : '01012345678',
+                    phoneNumber: state.phone.trim(),
                   ),
                 ),
               );

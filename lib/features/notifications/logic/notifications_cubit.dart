@@ -74,7 +74,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   }
 
   /// Mark all notifications as read
-  void markAllAsRead() {
+  Future<void> markAllAsRead() async {
     final updated = state.notifications
         .map((n) => n.copyWith(isRead: true))
         .toList();
@@ -82,10 +82,14 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       notifications: updated,
       message: 'تم تحديد جميع الإشعارات كمقروءة',
     ));
+
+    final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+    final userId = user?.id ?? SupabaseConfig.currentUserId ?? '';
+    await _repo.markAllAsRead(userId);
   }
 
   /// Mark single notification as read
-  void markAsRead(String id) {
+  Future<void> markAsRead(String id) async {
     final updated = state.notifications.map((n) {
       if (n.id == id) {
         return n.copyWith(isRead: true);
@@ -93,14 +97,16 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       return n;
     }).toList();
     emit(state.copyWith(notifications: updated));
+    await _repo.markAsRead(id);
   }
 
   /// Delete notification
-  void deleteNotification(String id) {
+  Future<void> deleteNotification(String id) async {
     final updated = state.notifications.where((n) => n.id != id).toList();
     emit(state.copyWith(
       notifications: updated,
       message: 'تم حذف الإشعار',
     ));
+    await _repo.deleteNotification(id);
   }
 }

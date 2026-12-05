@@ -1,6 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../auth/logic/auth_cubit.dart';
 import '../../bookings/data/requests_repo.dart';
+import '../../captain/data/captain_repo.dart';
 import '../data/rides_repo.dart';
 import 'ride_details_state.dart';
 
@@ -8,10 +11,12 @@ import 'ride_details_state.dart';
 class RideDetailsCubit extends Cubit<RideDetailsState> {
   final RequestsRepo _requestsRepo;
   final RidesRepo _ridesRepo;
+  final CaptainRepo _captainRepo;
 
   RideDetailsCubit({
     RequestsRepo? requestsRepo,
     RidesRepo? ridesRepo,
+    CaptainRepo? captainRepo,
     int? initialFare,
     int? initialSeatsCount,
     String? initialRideId,
@@ -20,14 +25,19 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
     String? initialDropoff,
   })  : _requestsRepo = requestsRepo ?? RequestsRepo(),
         _ridesRepo = ridesRepo ?? RidesRepo(),
+        _captainRepo = captainRepo ?? CaptainRepo(),
         super(RideDetailsState(
           fare: initialFare ?? 45,
           seatsCount: initialSeatsCount ?? 1,
-          rideId: initialRideId ?? 'ride_1',
+          rideId: initialRideId ?? '',
           captainName: initialCaptainName ?? 'كابتن سِكّة',
           pickupLocation: initialPickup ?? 'محطة مترو المعادي (شارع ٩)',
           dropoffLocation: initialDropoff ?? 'التجمع الخامس (شارع التسعين الجنوبي)',
-        ));
+        )) {
+    if (initialRideId != null && initialRideId.isNotEmpty) {
+      loadRideDetails(initialRideId);
+    }
+  }
 
   /// Select seat by index (0, 1, etc.)
   void selectSeat(int seatIndex) {
@@ -59,30 +69,47 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
   }) async {
     emit(state.copyWith(isBookingSubmitted: true));
     try {
+      final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
       final effectiveRideId = rideId ?? state.rideId;
       final effectivePassengerId =
-          passengerId ?? SupabaseConfig.currentUserId ?? 'passenger_live_1';
+          passengerId ?? user?.id ?? SupabaseConfig.currentUserId ?? '';
       final effectiveSeats = seatsCount ?? state.seatsCount;
 
       await _requestsRepo.sendRequest(
         rideId: effectiveRideId,
         passengerId: effectivePassengerId,
+        passengerName: user?.fullName ?? 'راكب سِكّة',
         seatsCount: effectiveSeats,
         totalFare: (state.fare * effectiveSeats).toDouble(),
         paymentMethod: state.paymentMethod == PaymentMethod.cash ? 'cash' : 'wallet',
       );
     } catch (_) {
-      // In offline/preview fallback mode, record successful submission state
+      // Offline preview state updated
     }
   }
 
-  /// Load details of a specific ride from Supabase
+  /// Load details of a specific ride and its captain vehicle from Supabase
   Future<void> loadRideDetails(String rideId) async {
+    if (rideId.isEmpty) return;
     emit(state.copyWith(isLoading: true));
     try {
       final ride = await _ridesRepo.getRideDetails(rideId);
+      if (isClosed) return;
       if (ride != null) {
+        final vehicle = ride.captainId.isNotEmpty
+            ? await _captainRepo.getMyVehicle(ride.captainId)
+            : null;
+        if (isClosed) return;
+
         emit(state.copyWith(
+          rideId: ride.id,
+          captainName: ride.captainName,
+          captainRating: ride.captainRating,
+          carModel: vehicle?.vehicleModel ?? ride.carModel,
+          carColor: vehicle?.vehicleColor ?? ride.carColor,
+          carPlate: vehicle?.licensePlate ?? ride.carPlate,
+          pickupLocation: ride.pickupTitle,
+          dropoffLocation: ride.dropoffTitle,
           fare: ride.seatPrice.round(),
           isLoading: false,
         ));
@@ -90,7 +117,7 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
         emit(state.copyWith(isLoading: false));
       }
     } catch (_) {
-      emit(state.copyWith(isLoading: false));
+      if (!isClosed) emit(state.copyWith(isLoading: false));
     }
   }
 

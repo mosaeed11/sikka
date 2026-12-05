@@ -7,6 +7,9 @@ class RideModel extends Equatable {
   final String captainName;
   final String? captainAvatar;
   final double captainRating;
+  final String carModel;
+  final String carColor;
+  final String carPlate;
   final String pickupTitle;
   final double pickupLat;
   final double pickupLng;
@@ -30,6 +33,9 @@ class RideModel extends Equatable {
     this.captainName = 'كابتن سِكّة',
     this.captainAvatar,
     this.captainRating = 4.85,
+    this.carModel = '',
+    this.carColor = '',
+    this.carPlate = '',
     required this.pickupTitle,
     required this.pickupLat,
     required this.pickupLng,
@@ -53,6 +59,7 @@ class RideModel extends Equatable {
   factory RideModel.fromMap(Map<String, dynamic> map) {
     // If profiles join is present
     final captainData = map['profiles'] as Map<String, dynamic>?;
+    final vehicleData = map['captain_vehicles'] as Map<String, dynamic>?;
 
     return RideModel(
       id: map['id']?.toString() ?? '',
@@ -65,6 +72,15 @@ class RideModel extends Equatable {
       captainRating: (captainData?['rating'] as num?)?.toDouble() ??
           (map['captain_rating'] as num?)?.toDouble() ??
           4.85,
+      carModel: vehicleData?['vehicle_model']?.toString() ??
+          map['car_model']?.toString() ??
+          '',
+      carColor: vehicleData?['vehicle_color']?.toString() ??
+          map['car_color']?.toString() ??
+          '',
+      carPlate: vehicleData?['license_plate']?.toString() ??
+          map['car_plate']?.toString() ??
+          '',
       pickupTitle: map['pickup_title']?.toString() ?? 'نقطة الانطلاق',
       pickupLat: (map['pickup_lat'] as num?)?.toDouble() ?? 29.9600,
       pickupLng: (map['pickup_lng'] as num?)?.toDouble() ?? 31.2580,
@@ -115,6 +131,9 @@ class RideModel extends Equatable {
     String? captainName,
     String? captainAvatar,
     double? captainRating,
+    String? carModel,
+    String? carColor,
+    String? carPlate,
     String? pickupTitle,
     double? pickupLat,
     double? pickupLng,
@@ -138,6 +157,9 @@ class RideModel extends Equatable {
       captainName: captainName ?? this.captainName,
       captainAvatar: captainAvatar ?? this.captainAvatar,
       captainRating: captainRating ?? this.captainRating,
+      carModel: carModel ?? this.carModel,
+      carColor: carColor ?? this.carColor,
+      carPlate: carPlate ?? this.carPlate,
       pickupTitle: pickupTitle ?? this.pickupTitle,
       pickupLat: pickupLat ?? this.pickupLat,
       pickupLng: pickupLng ?? this.pickupLng,
@@ -164,6 +186,9 @@ class RideModel extends Equatable {
         captainName,
         captainAvatar,
         captainRating,
+        carModel,
+        carColor,
+        carPlate,
         pickupTitle,
         pickupLat,
         pickupLng,

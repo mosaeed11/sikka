@@ -129,7 +129,7 @@ void main() {
 
     // 2. Map Backdrop Badges
     expect(find.text('الطريق الدائري متاح وسلس'), findsOneWidget);
-    expect(find.text('نيسان صني • أبيض'), findsOneWidget);
+    expect(find.text('المركبة المسجلة'), findsOneWidget);
 
     // 3. Progress Card
     expect(find.text('خطوة ١ من ٢ • إعداد المسار'), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
     final seatsSectionFinder = find.text('كام كرسي فاضي في عربيتك؟');
     await tester.ensureVisible(seatsSectionFinder);
     expect(seatsSectionFinder, findsOneWidget);
-    expect(find.text('سعة عربيتك: نيسان صني (٤ مقاعد ركاب كحد أقصى)'), findsOneWidget);
+    expect(find.text('حدد عدد المقاعد المتاحة للركاب (بحد أقصى ٤ مقاعد)'), findsOneWidget);
     expect(find.text('أنت (السائق)'), findsOneWidget);
     expect(find.text('٣ كراسي'), findsOneWidget);
     expect(find.text('متاحة للحجز'), findsOneWidget);

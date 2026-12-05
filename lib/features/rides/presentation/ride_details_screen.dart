@@ -1148,26 +1148,36 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'نيسان صني ٢٠٢٢ (فضي)',
-                      style: TextStyle(
-                        color: Color(0xFF141B2B),
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'لوحات: أ ب ج ١٢٣٤',
-                      style: TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                BlocBuilder<RideDetailsCubit, RideDetailsState>(
+                  builder: (context, detailsState) {
+                    final carTitle = detailsState.carModel.isNotEmpty
+                        ? '${detailsState.carModel}${detailsState.carColor.isNotEmpty ? ' (${detailsState.carColor})' : ''}'
+                        : 'سيارة الكابتن المعتمدة';
+                    final plateLabel = detailsState.carPlate.isNotEmpty
+                        ? 'لوحات: ${detailsState.carPlate}'
+                        : 'بيانات اللوحة متاحة بعد تأكيد الحجز';
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          carTitle,
+                          style: const TextStyle(
+                            color: Color(0xFF141B2B),
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          plateLabel,
+                          style: const TextStyle(
+                            color: Color(0xFF6B7280),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

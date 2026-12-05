@@ -31,4 +31,44 @@ class NotificationsRepo {
       return [];
     }
   }
+
+  /// Mark single notification as read in Supabase
+  Future<void> markAsRead(String notificationId) async {
+    if (!isConnected || notificationId.isEmpty) return;
+    try {
+      await _client!
+          .from('notifications')
+          .update({'is_read': true})
+          .eq('id', notificationId);
+    } catch (e) {
+      debugPrint('Error in NotificationsRepo.markAsRead: $e');
+    }
+  }
+
+  /// Mark all notifications for a user as read in Supabase
+  Future<void> markAllAsRead(String userId) async {
+    if (!isConnected || userId.isEmpty) return;
+    try {
+      await _client!
+          .from('notifications')
+          .update({'is_read': true})
+          .eq('user_id', userId)
+          .eq('is_read', false);
+    } catch (e) {
+      debugPrint('Error in NotificationsRepo.markAllAsRead: $e');
+    }
+  }
+
+  /// Delete notification from Supabase
+  Future<void> deleteNotification(String notificationId) async {
+    if (!isConnected || notificationId.isEmpty) return;
+    try {
+      await _client!
+          .from('notifications')
+          .delete()
+          .eq('id', notificationId);
+    } catch (e) {
+      debugPrint('Error in NotificationsRepo.deleteNotification: $e');
+    }
+  }
 }

@@ -123,9 +123,19 @@ void main() {
       tester.view.devicePixelRatio = 2.75;
       addTearDown(tester.view.resetPhysicalSize);
 
+      const pendingFixture = RequestState(
+        status: RequestBookingStatus.pending,
+        secondsRemaining: 10,
+        captainName: 'كابتن سِكّة',
+        carModel: 'هيونداي إلنترا 2022',
+        carPlate: 'أ ب ج ٥٤٣٢',
+        seatsBooked: 1,
+        totalFare: 45.0,
+      );
+
       await tester.pumpWidget(
         const MaterialApp(
-          home: BookingConfirmationScreen(),
+          home: BookingConfirmationScreen(initialRequest: pendingFixture),
         ),
       );
       await tester.pumpAndSettle();

@@ -198,8 +198,23 @@ void main() {
 
     test('CaptainRepo & WalletRepo work gracefully in offline mode', () async {
       final captainRepo = CaptainRepo();
-      final v = await captainRepo.getMyVehicle('capt_1');
-      expect(v, isNotNull);
+      final emptyV = await captainRepo.getMyVehicle('capt_unregistered');
+      expect(emptyV, isNull);
+
+      final submitted = await captainRepo.submitApplication(
+        const VehicleModel(
+          id: 'v_capt_1',
+          captainId: 'capt_1',
+          vehicleModel: 'تويوتا كورولا',
+          vehicleColor: 'فضي',
+          licensePlate: 'س ك ة ١٢٣',
+          hasAc: true,
+        ),
+      );
+      expect(submitted.vehicleModel, 'تويوتا كورولا');
+      final savedV = await captainRepo.getMyVehicle('capt_1');
+      expect(savedV, isNotNull);
+      expect(savedV!.vehicleModel, 'تويوتا كورولا');
 
       final walletRepo = WalletRepo();
       final balance = await walletRepo.getCaptainBalance('capt_1');

@@ -159,8 +159,8 @@ void main() {
     // 6. Vehicle Info Card & Seat Availability
     expect(find.text('بيانات السيارة والمقاعد'), findsOneWidget);
     expect(find.text('متبقي كرسيين فقط'), findsOneWidget);
-    expect(find.text('نيسان صني ٢٠٢٢ (فضي)'), findsOneWidget);
-    expect(find.text('لوحات: أ ب ج ١٢٣٤'), findsOneWidget);
+    expect(find.text('سيارة الكابتن المعتمدة'), findsOneWidget);
+    expect(find.text('بيانات اللوحة متاحة بعد تأكيد الحجز'), findsOneWidget);
     expect(find.text('مكيفة ❄️'), findsOneWidget);
     expect(find.text('توزيع المقاعد:'), findsOneWidget);
     expect(find.text('مقعدك'), findsOneWidget);

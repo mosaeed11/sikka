@@ -29,12 +29,12 @@ class _VehicleDocumentsScreenState extends State<VehicleDocumentsScreen> {
   @override
   void initState() {
     super.initState();
-    _brandController = TextEditingController(text: 'نيسان (Nissan)');
-    _modelController = TextEditingController(text: 'صني (Sunny)');
-    _yearController = TextEditingController(text: '2022');
-    _colorController = TextEditingController(text: 'فضي معدني');
-    _plateLettersController = TextEditingController(text: 'أ ب ج');
-    _plateNumbersController = TextEditingController(text: '١٢٣٤');
+    _brandController = TextEditingController();
+    _modelController = TextEditingController();
+    _yearController = TextEditingController();
+    _colorController = TextEditingController();
+    _plateLettersController = TextEditingController();
+    _plateNumbersController = TextEditingController();
   }
 
   @override
@@ -701,7 +701,7 @@ class _VehicleDocumentsScreenState extends State<VehicleDocumentsScreen> {
                         Text(
                           state.plateLetters.isNotEmpty
                               ? state.plateLetters
-                              : 'أ ب ج',
+                              : '---',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -717,7 +717,7 @@ class _VehicleDocumentsScreenState extends State<VehicleDocumentsScreen> {
                         Text(
                           state.plateNumbers.isNotEmpty
                               ? state.plateNumbers
-                              : '١٢٣٤',
+                              : '----',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,

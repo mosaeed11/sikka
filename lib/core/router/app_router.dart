@@ -102,7 +102,7 @@ class AppRouter {
       GoRoute(
         path: AppRoutes.otp,
         builder: (context, state) {
-          final phone = state.extra as String? ?? '01012345678';
+          final phone = state.extra as String? ?? '';
           return OtpScreen(phoneNumber: phone);
         },
       ),

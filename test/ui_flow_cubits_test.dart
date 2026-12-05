@@ -20,7 +20,7 @@ void main() {
 
     test('initial state has default fair pricing and cash payment', () {
       expect(cubit.state.selectedMethod, PaymentMethodType.cash);
-      expect(cubit.state.totalFare, 70.0);
+      expect(cubit.state.totalFare, 0.0);
       expect(cubit.state.isProcessing, isFalse);
       expect(cubit.state.isConfirmed, isFalse);
     });

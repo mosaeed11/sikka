@@ -94,7 +94,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                             const SizedBox(height: 16),
                             _buildValuePropositionCard(),
                             const SizedBox(height: 16),
-                            _buildActiveRidesMapSection(),
+                            _buildActiveRidesMapSection(state),
                             const SizedBox(height: 32),
                           ],
                         ),
@@ -317,7 +317,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
   Widget _buildGreetingSection() {
     final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
     final firstName = (user?.fullName ?? '').trim().split(' ').firstWhere((s) => s.isNotEmpty, orElse: () => '');
-    final greetingText = firstName.isNotEmpty ? 'صباح الخير يا $firstName 👋' : 'صباح الخير يا أحمد 👋';
+    final greetingText = firstName.isNotEmpty ? 'صباح الخير يا $firstName 👋' : 'صباح الخير 👋';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1276,7 +1276,37 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
   }
 
   /// 7. Active Rides Map Preview with OpenStreetMap (flutter_map)
-  Widget _buildActiveRidesMapSection() {
+  Widget _buildActiveRidesMapSection(PassengerHomeState state) {
+    final activeMarkers = state.activeNearbyRides.take(10).map((ride) {
+      return Marker(
+        point: LatLng(ride.pickupLat, ride.pickupLng),
+        width: 28,
+        height: 28,
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF3525CD),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.directions_car_filled_rounded,
+            color: Colors.white,
+            size: 16,
+          ),
+        ),
+      );
+    }).toList();
+
+    final mapCenter = state.activeNearbyRides.isNotEmpty
+        ? LatLng(
+            state.activeNearbyRides.first.pickupLat,
+            state.activeNearbyRides.first.pickupLng,
+          )
+        : _maadiLocation;
+
+    final statusSummary = state.activeNearbyRides.isNotEmpty
+        ? '${state.activeNearbyRides.length} رحلة نشطة متاحة الآن'
+        : 'استكشف الرحلات المتاحة على الخريطة';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1287,12 +1317,12 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header Row
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
+            children: [
               Expanded(
                 child: Text(
-                  'رحلات نشطة في محيط المعادي',
+                  'رحلات نشطة بالقرب منك',
                   style: TextStyle(
                     color: Color(0xFF141B2B),
                     fontSize: 14,
@@ -1334,10 +1364,10 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                 children: [
                   // OpenStreetMap FlutterMap
                   FlutterMap(
-                    options: const MapOptions(
-                      initialCenter: _maadiLocation,
-                      initialZoom: 13.0,
-                      interactionOptions: InteractionOptions(
+                    options: MapOptions(
+                      initialCenter: mapCenter,
+                      initialZoom: 12.5,
+                      interactionOptions: const InteractionOptions(
                         flags: InteractiveFlag.none,
                       ),
                     ),
@@ -1346,59 +1376,7 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'com.sikka.app',
                       ),
-                      // Active captain markers
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: const LatLng(29.9620, 31.2590),
-                            width: 28,
-                            height: 28,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF3525CD),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.directions_car_filled_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            ),
-                          ),
-                          Marker(
-                            point: const LatLng(29.9570, 31.2520),
-                            width: 28,
-                            height: 28,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF4F46E5),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.directions_car_filled_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            ),
-                          ),
-                          Marker(
-                            point: const LatLng(29.9650, 31.2500),
-                            width: 28,
-                            height: 28,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF22C55E),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.directions_car_filled_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      MarkerLayer(markers: activeMarkers),
                     ],
                   ),
 
@@ -1436,9 +1414,9 @@ class _HomeScreenViewState extends State<_HomeScreenView> {
                           ),
                           const SizedBox(width: 6),
                           Flexible(
-                            child: const Text(
-                              '١٤ كابتن متجهين للتجمع وأكتوبر الآن',
-                              style: TextStyle(
+                            child: Text(
+                              statusSummary,
+                              style: const TextStyle(
                                 color: Color(0xFF141B2B),
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,

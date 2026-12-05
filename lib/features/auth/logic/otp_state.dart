@@ -16,7 +16,7 @@ class OtpState extends Equatable {
     this.isLoading = false,
     this.isSuccess = false,
     this.errorMessage,
-    this.phoneNumber = '01012345678',
+    this.phoneNumber = '',
   });
 
   bool get canResend => secondsRemaining == 0;

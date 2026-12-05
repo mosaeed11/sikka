@@ -20,6 +20,9 @@ class CreateRideState extends Equatable {
   final bool isRidePublished;
   final bool isLoading;
   final List<LatLng> routePoints;
+  final String vehicleModel;
+  final String vehicleColor;
+  final String vehiclePlate;
 
   CreateRideState({
     this.isScheduled = true,
@@ -38,7 +41,15 @@ class CreateRideState extends Equatable {
     this.isRidePublished = false,
     this.isLoading = false,
     this.routePoints = const [],
+    this.vehicleModel = '',
+    this.vehicleColor = '',
+    this.vehiclePlate = '',
   }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
+
+  String get vehicleSummary {
+    if (vehicleModel.isEmpty) return 'المركبة المسجلة';
+    return vehicleColor.isNotEmpty ? '$vehicleModel • $vehicleColor' : vehicleModel;
+  }
 
   LatLng get pickupPoint => LatLng(pickupLat, pickupLng);
   LatLng get dropoffPoint => LatLng(dropoffLat, dropoffLng);
@@ -71,6 +82,9 @@ class CreateRideState extends Equatable {
     bool? isRidePublished,
     bool? isLoading,
     List<LatLng>? routePoints,
+    String? vehicleModel,
+    String? vehicleColor,
+    String? vehiclePlate,
   }) {
     return CreateRideState(
       isScheduled: isScheduled ?? this.isScheduled,
@@ -89,6 +103,9 @@ class CreateRideState extends Equatable {
       isRidePublished: isRidePublished ?? this.isRidePublished,
       isLoading: isLoading ?? this.isLoading,
       routePoints: routePoints ?? this.routePoints,
+      vehicleModel: vehicleModel ?? this.vehicleModel,
+      vehicleColor: vehicleColor ?? this.vehicleColor,
+      vehiclePlate: vehiclePlate ?? this.vehiclePlate,
     );
   }
 
@@ -110,5 +127,8 @@ class CreateRideState extends Equatable {
         isRidePublished,
         isLoading,
         routePoints,
+        vehicleModel,
+        vehicleColor,
+        vehiclePlate,
       ];
 }

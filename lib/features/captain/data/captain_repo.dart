@@ -57,10 +57,13 @@ class CaptainRepo {
     return false;
   }
 
+  static final Map<String, VehicleModel> _sessionVehicles = {};
+
   /// Submit captain verification and vehicle application
   Future<VehicleModel> submitApplication(VehicleModel vehicle) async {
+    _sessionVehicles[vehicle.captainId] = vehicle;
     if (!isConnected) {
-      debugPrint('ℹ️ CaptainRepo: submitApplication running in offline mode');
+      debugPrint('ℹ️ CaptainRepo: submitApplication saved locally (offline mode)');
       return vehicle;
     }
 
@@ -71,25 +74,21 @@ class CaptainRepo {
           .select()
           .single();
 
-      return VehicleModel.fromMap(response);
+      final saved = VehicleModel.fromMap(response);
+      _sessionVehicles[vehicle.captainId] = saved;
+      return saved;
     } catch (e) {
       debugPrint('Error in CaptainRepo.submitApplication: $e');
       return vehicle;
     }
   }
 
-  /// Fetch captain's vehicle and verification status
+  /// Fetch captain's vehicle and verification status from Supabase
   Future<VehicleModel?> getMyVehicle(String captainId) async {
+    if (captainId.isEmpty) return null;
+
     if (!isConnected) {
-      final savedUser = AppPreferences.getUser();
-      final isVerified = savedUser != null && savedUser.id == captainId && savedUser.isCaptainVerified;
-      return VehicleModel(
-        id: 'veh_$captainId',
-        captainId: captainId,
-        vehicleModel: 'بيانات المركبة',
-        licensePlate: 'س ك ة',
-        status: isVerified ? 'approved' : 'pending',
-      );
+      return _sessionVehicles[captainId];
     }
 
     try {
@@ -99,11 +98,13 @@ class CaptainRepo {
           .eq('captain_id', captainId)
           .maybeSingle();
 
-      if (response == null) return null;
-      return VehicleModel.fromMap(response);
+      if (response == null) return _sessionVehicles[captainId];
+      final vehicle = VehicleModel.fromMap(response);
+      _sessionVehicles[captainId] = vehicle;
+      return vehicle;
     } catch (e) {
       debugPrint('Error in CaptainRepo.getMyVehicle: $e');
-      return null;
+      return _sessionVehicles[captainId];
     }
   }
 }

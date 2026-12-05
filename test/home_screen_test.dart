@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify greetings and header
-    expect(find.text('صباح الخير يا أحمد 👋'), findsOneWidget);
+    expect(find.text('صباح الخير 👋'), findsOneWidget);
     expect(find.text('مباشر بالقاهرة'), findsOneWidget);
     expect(find.text('كابتن'), findsOneWidget);
 
@@ -148,7 +148,7 @@ void main() {
     expect(find.text('سِكّة مش تاكسي!'), findsOneWidget);
 
     // Verify map section
-    expect(find.text('رحلات نشطة في محيط المعادي'), findsOneWidget);
+    expect(find.text('رحلات نشطة بالقرب منك'), findsOneWidget);
     expect(find.text('تحديث فوري'), findsOneWidget);
 
     // Verify bottom navigation (3 items: الرئيسية، رحلاتي، حسابي)

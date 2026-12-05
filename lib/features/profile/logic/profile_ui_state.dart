@@ -13,13 +13,13 @@ class ProfileUiState extends Equatable {
 
   const ProfileUiState({
     this.activeRole = SikkaUserRole.captain,
-    this.fullName = 'محمد عبد الرحمن',
-    this.phoneNumber = '01012345678',
-    this.rating = 4.95,
-    this.totalRides = 48,
-    this.isNationalIdVerified = true,
-    this.isCaptainApproved = true,
-    this.vehicleName = 'تويوتا كورولا ٢٠٢٢',
+    this.fullName = '',
+    this.phoneNumber = '',
+    this.rating = 5.0,
+    this.totalRides = 0,
+    this.isNationalIdVerified = false,
+    this.isCaptainApproved = false,
+    this.vehicleName = '',
   });
 
   bool get isCaptain => activeRole == SikkaUserRole.captain;

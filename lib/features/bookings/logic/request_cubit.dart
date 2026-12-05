@@ -86,7 +86,7 @@ class RequestCubit extends Cubit<RequestState> {
       // Offline fallback
       emit(state.copyWith(
         status: RequestBookingStatus.pending,
-        requestId: 'mock_req_${DateTime.now().millisecondsSinceEpoch}',
+        requestId: 'req_${DateTime.now().millisecondsSinceEpoch}',
         secondsRemaining: 10,
       ));
       startCountdown();

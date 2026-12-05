@@ -18,7 +18,7 @@ class RequestModel extends Equatable {
     required this.id,
     required this.rideId,
     required this.passengerId,
-    this.passengerName = 'عمر خالد',
+    this.passengerName = 'راكب سِكّة',
     this.passengerRating = 4.85,
     this.seatsCount = 1,
     required this.totalFare,
@@ -42,7 +42,7 @@ class RequestModel extends Equatable {
       passengerId: map['passenger_id']?.toString() ?? '',
       passengerName: passengerData?['full_name']?.toString() ??
           map['passenger_name']?.toString() ??
-          'عمر خالد',
+          'راكب سِكّة',
       passengerRating: (passengerData?['rating'] as num?)?.toDouble() ??
           (map['passenger_rating'] as num?)?.toDouble() ??
           4.85,
