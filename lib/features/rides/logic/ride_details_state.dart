@@ -12,6 +12,7 @@ class RideDetailsState extends Equatable {
   final int fare; // سعر المقعد الواحد
   final int seatsCount; // عدد المقاعد المحجوزة
   final String rideId;
+  final String lastRequestId;
   final String captainName;
   final double captainRating;
   final String carModel;
@@ -29,6 +30,7 @@ class RideDetailsState extends Equatable {
     this.fare = 45,
     this.seatsCount = 1,
     this.rideId = '',
+    this.lastRequestId = '',
     this.captainName = 'كابتن سِكّة',
     this.captainRating = 5.0,
     this.carModel = '',
@@ -50,6 +52,7 @@ class RideDetailsState extends Equatable {
     int? fare,
     int? seatsCount,
     String? rideId,
+    String? lastRequestId,
     String? captainName,
     double? captainRating,
     String? carModel,
@@ -67,6 +70,7 @@ class RideDetailsState extends Equatable {
       fare: fare ?? this.fare,
       seatsCount: seatsCount ?? this.seatsCount,
       rideId: rideId ?? this.rideId,
+      lastRequestId: lastRequestId ?? this.lastRequestId,
       captainName: captainName ?? this.captainName,
       captainRating: captainRating ?? this.captainRating,
       carModel: carModel ?? this.carModel,
@@ -87,6 +91,7 @@ class RideDetailsState extends Equatable {
         fare,
         seatsCount,
         rideId,
+        lastRequestId,
         captainName,
         captainRating,
         carModel,

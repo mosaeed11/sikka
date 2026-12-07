@@ -54,6 +54,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       create: (_) => RegisterUiCubit(initialRole: widget.initialRole),
       child: BlocConsumer<RegisterUiCubit, RegisterUiState>(
         listener: (context, state) {
+          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.errorMessage!,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: AppColors.error,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          }
           if (state.isSuccess) {
             context.read<RegisterUiCubit>().resetSuccess();
             if (state.role == SikkaUserRole.passenger) {

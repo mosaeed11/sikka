@@ -27,11 +27,36 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  String _mapAuthError(Object e) {
+    final raw = e.toString();
+    final lower = raw.toLowerCase();
+    if (lower.contains('email_confirmation_required') || lower.contains('email_not_confirmed')) {
+      return 'تم تسجيل الحساب في Supabase، يرجى تعطيل "Confirm email" في إعدادات Supabase Auth لتفعيل الدخول المباشر.';
+    }
+    if (lower.contains('user_already_exists') || lower.contains('already registered')) {
+      return 'رقم الموبايل مسجل بالفعل، يمكنك تسجيل الدخول مباشرة.';
+    }
+    if (lower.contains('invalid_credentials') || lower.contains('invalid login credentials')) {
+      return 'رقم الموبايل أو كلمة المرور غير صحيحة.';
+    }
+    if (lower.contains('over_email_send_rate_limit') || lower.contains('rate limit')) {
+      return 'تم إرسال طلبات كثيرة، يرجى الانتظار قليلاً ثم المحاولة.';
+    }
+    if (lower.contains('weak_password')) {
+      return 'كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل.';
+    }
+    if (lower.contains('socketexception') || lower.contains('failed host lookup')) {
+      return 'لا يوجد اتصال بالإنترنت، يرجى التحقق من الشبكة والمحاولة مرة أخرى.';
+    }
+    return raw.replaceFirst('Exception: ', '');
+  }
+
   /// Register new user and save to Supabase + active session + persistent preferences
   Future<UserModel> register({
     required String fullName,
     required String phone,
     required String password,
+    String? email,
     String role = 'passenger',
   }) async {
     emit(state.copyWith(status: AuthStatus.loading));
@@ -41,14 +66,21 @@ class AuthCubit extends Cubit<AuthState> {
         phone: phone,
         password: password,
         fullName: fullName,
+        email: email,
         role: role,
       );
     } catch (e) {
-      // In offline/preview fallback mode, create and persist locally
+      if (_authRepo.isConnected) {
+        final msg = _mapAuthError(e);
+        emit(state.copyWith(status: AuthStatus.error, errorMessage: msg));
+        throw Exception(msg);
+      }
+      // Offline / unit-test fallback when Supabase is not initialized
       user = UserModel(
         id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
         fullName: fullName,
         phone: phone,
+        email: (email != null && email.isNotEmpty) ? email : null,
         role: role,
         rating: 5.0,
         totalRides: 0,
@@ -72,13 +104,18 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       user = await _authRepo.signIn(phone: phone, password: password);
     } catch (e) {
+      if (_authRepo.isConnected) {
+        final msg = _mapAuthError(e);
+        emit(state.copyWith(status: AuthStatus.error, errorMessage: msg));
+        throw Exception(msg);
+      }
       final cached = AppPreferences.savedUser ?? currentUserSession;
       user = UserModel(
         id: cached?.id ?? 'usr_${phone.hashCode.abs()}',
-        fullName: cached?.fullName ?? 'كابتن سِكّة',
+        fullName: cached?.fullName ?? 'مستخدم سِكّة',
         phone: phone,
         role: cached?.role ?? 'passenger',
-        rating: cached?.rating ?? 4.9,
+        rating: cached?.rating ?? 5.0,
       );
     }
 

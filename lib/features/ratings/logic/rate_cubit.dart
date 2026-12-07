@@ -65,15 +65,19 @@ class RateCubit extends Cubit<RateState> {
       ].join(' | ');
 
       final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
-      final reviewerId = user?.id ?? SupabaseConfig.currentUserId ?? 'passenger_me';
+      final reviewerId = SupabaseConfig.currentUserId ?? user?.id ?? '';
 
-      await _ratingsRepo.submitRating(
-        rideId: state.ride.id,
-        reviewerId: reviewerId,
-        revieweeId: state.ride.captainId,
-        score: state.rating.toDouble(),
-        feedback: feedback.isNotEmpty ? feedback : null,
-      );
+      if (state.ride.id.isNotEmpty &&
+          reviewerId.isNotEmpty &&
+          state.ride.captainId.isNotEmpty) {
+        await _ratingsRepo.submitRating(
+          rideId: state.ride.id,
+          reviewerId: reviewerId,
+          revieweeId: state.ride.captainId,
+          score: state.rating.toDouble(),
+          feedback: feedback.isNotEmpty ? feedback : null,
+        );
+      }
 
       emit(state.copyWith(
         isLoading: false,

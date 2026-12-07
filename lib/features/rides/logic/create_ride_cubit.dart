@@ -194,8 +194,8 @@ class CreateRideCubit extends Cubit<CreateRideState> {
 
     final currentCaptain = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
     final activeCaptainId = captainId ??
-        currentCaptain?.id ??
         SupabaseConfig.currentUserId ??
+        currentCaptain?.id ??
         '';
     final activeCaptainName = currentCaptain?.fullName ?? 'كابتن سِكّة';
     final activeRating = currentCaptain?.rating ?? 4.9;

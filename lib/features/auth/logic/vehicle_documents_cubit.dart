@@ -1,5 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/config/supabase_config.dart';
+import '../../../core/storage/app_preferences.dart';
+import '../../captain/data/captain_repo.dart';
+import '../../captain/data/vehicle_model.dart';
+import 'auth_cubit.dart';
 import 'vehicle_documents_state.dart';
 
 enum DocumentType {
@@ -10,8 +15,11 @@ enum DocumentType {
 
 class VehicleDocumentsCubit extends Cubit<VehicleDocumentsState> {
   final ImagePicker _picker = ImagePicker();
+  final CaptainRepo _captainRepo;
 
-  VehicleDocumentsCubit() : super(const VehicleDocumentsState());
+  VehicleDocumentsCubit({CaptainRepo? captainRepo})
+      : _captainRepo = captainRepo ?? CaptainRepo(),
+        super(const VehicleDocumentsState());
 
   void brandChanged(String value) {
     emit(state.copyWith(
@@ -155,8 +163,22 @@ class VehicleDocumentsCubit extends Cubit<VehicleDocumentsState> {
 
     emit(state.copyWith(isLoading: true, errorMessage: null));
 
-    // Simulated short local validation delay
-    await Future.delayed(const Duration(milliseconds: 500));
+    final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
+    final captainId = SupabaseConfig.currentUserId ?? user?.id ?? '';
+    if (captainId.isNotEmpty) {
+      final vehicle = VehicleModel(
+        id: '',
+        captainId: captainId,
+        vehicleModel: '${state.brand.trim()} ${state.model.trim()} ${state.year.trim()}'.trim(),
+        vehicleColor: state.color.trim(),
+        licensePlate: '${state.plateLetters.trim()} ${state.plateNumbers.trim()}'.trim(),
+        nationalIdFront: state.nationalIdFrontPath,
+        nationalIdBack: state.nationalIdBackPath,
+        driverLicenseFront: state.driverLicensePath,
+        status: 'pending',
+      );
+      await _captainRepo.submitApplication(vehicle);
+    }
 
     emit(state.copyWith(
       isLoading: false,

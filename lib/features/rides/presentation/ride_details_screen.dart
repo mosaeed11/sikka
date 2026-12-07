@@ -1899,8 +1899,12 @@ class _RideDetailsViewState extends State<_RideDetailsView> {
                         context.push(
                           AppRoutes.bookingConfirmation,
                           extra: RequestState(
+                            requestId: state.lastRequestId,
                             rideId: state.rideId,
                             captainName: state.captainName,
+                            captainRating: state.captainRating,
+                            carModel: state.carModel,
+                            carPlate: state.carPlate,
                             seatsBooked: state.seatsCount,
                             totalFare: state.totalFare.toDouble(),
                             pickupTitle: state.pickupLocation,

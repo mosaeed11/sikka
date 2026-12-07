@@ -38,10 +38,10 @@ void main() {
       expect(cubit.state.paymentMethod, PaymentMethod.cash);
     });
 
-    test('submitBooking and resetBookingStatus update booking submission state', () {
+    test('submitBooking and resetBookingStatus update booking submission state', () async {
       expect(cubit.state.isBookingSubmitted, false);
 
-      cubit.submitBooking();
+      await cubit.submitBooking();
       expect(cubit.state.isBookingSubmitted, true);
 
       cubit.resetBookingStatus();

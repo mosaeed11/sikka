@@ -7,6 +7,7 @@ import 'request_state.dart';
 class RequestCubit extends Cubit<RequestState> {
   final RequestsRepo _requestsRepo;
   Timer? _timer;
+  StreamSubscription? _statusSubscription;
 
   RequestCubit({
     RequestsRepo? requestsRepo,
@@ -17,6 +18,30 @@ class RequestCubit extends Cubit<RequestState> {
     if (autoStartTimer && state.isPending) {
       startCountdown();
     }
+    final reqId = state.requestId;
+    if (reqId != null && reqId.isNotEmpty && !reqId.startsWith('req_')) {
+      _watchLiveRequestStatus(reqId);
+    }
+  }
+
+  void _watchLiveRequestStatus(String requestId) {
+    _statusSubscription?.cancel();
+    final stream = _requestsRepo.watchRequestStatus(requestId);
+    if (stream == null) return;
+    _statusSubscription = stream.listen(
+      (req) {
+        if (isClosed) return;
+        if (req.status == 'accepted' && !state.isAccepted) {
+          acceptRequest();
+        } else if (req.status == 'rejected' && !state.isRejected) {
+          rejectRequest();
+        } else if (req.status == 'cancelled' && !state.isCancelled) {
+          _timer?.cancel();
+          emit(state.copyWith(status: RequestBookingStatus.cancelled, secondsRemaining: 0));
+        }
+      },
+      onError: (_) {},
+    );
   }
 
   /// Start the 10-second countdown timer
@@ -82,6 +107,9 @@ class RequestCubit extends Cubit<RequestState> {
         secondsRemaining: 10,
       ));
       startCountdown();
+      if (request.id.isNotEmpty && !request.id.startsWith('req_')) {
+        _watchLiveRequestStatus(request.id);
+      }
     } catch (_) {
       // Offline fallback
       emit(state.copyWith(
@@ -118,6 +146,16 @@ class RequestCubit extends Cubit<RequestState> {
       status: RequestBookingStatus.cancelled,
       secondsRemaining: 0,
     ));
+    final reqId = state.requestId;
+    if (reqId != null && reqId.isNotEmpty && !reqId.startsWith('req_')) {
+      _cancelRemoteRequest(reqId);
+    }
+  }
+
+  Future<void> _cancelRemoteRequest(String requestId) async {
+    try {
+      await _requestsRepo.respondToRequest(requestId: requestId, accept: false);
+    } catch (_) {}
   }
 
   /// Retry sending request / find another captain
@@ -133,6 +171,7 @@ class RequestCubit extends Cubit<RequestState> {
   @override
   Future<void> close() {
     _timer?.cancel();
+    _statusSubscription?.cancel();
     return super.close();
   }
 }

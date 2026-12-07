@@ -191,4 +191,16 @@ class RequestsRepo {
         .stream(primaryKey: ['id'])
         .eq('ride_id', rideId);
   }
+
+  /// Realtime Stream watching a single booking request status
+  Stream<RequestModel>? watchRequestStatus(String requestId) {
+    if (!isConnected || requestId.isEmpty) return null;
+
+    return _client!
+        .from('ride_requests')
+        .stream(primaryKey: ['id'])
+        .eq('id', requestId)
+        .where((rows) => rows.isNotEmpty)
+        .map((rows) => RequestModel.fromMap(rows.first));
+  }
 }

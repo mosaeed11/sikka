@@ -13,11 +13,32 @@ class AuthRepo {
 
   bool get isConnected => _client != null && SupabaseConfig.isInitialized;
 
+  String _normalizeEgyptianDigits(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('0020')) return digits.substring(2);
+    if (digits.startsWith('20') && digits.length >= 12) return digits;
+    if (digits.length == 11 && digits.startsWith('01')) return '2$digits';
+    if (digits.length == 10 && digits.startsWith('1')) return '20$digits';
+    return digits.isNotEmpty ? digits : 'user';
+  }
+
+  String _phoneToAuthEmail(String phone) {
+    return '${_normalizeEgyptianDigits(phone)}@sikka.app';
+  }
+
+  bool _isPhoneProviderDisabled(Object error) {
+    final msg = error.toString().toLowerCase();
+    return msg.contains('phone_provider_disabled') ||
+        msg.contains('phone signups are disabled') ||
+        msg.contains('phone logins are disabled');
+  }
+
   /// Sign up with phone, password, full name, and role
   Future<UserModel> signUp({
     required String phone,
     required String password,
     required String fullName,
+    String? email,
     String role = 'passenger',
   }) async {
     if (!isConnected) {
@@ -26,38 +47,79 @@ class AuthRepo {
         id: 'user_${DateTime.now().millisecondsSinceEpoch}',
         fullName: fullName,
         phone: phone,
+        email: (email != null && email.isNotEmpty) ? email : null,
         role: role,
       );
     }
 
     try {
-      final response = await _client!.auth.signUp(
-        phone: phone,
-        password: password,
-        data: {
-          'full_name': fullName,
-          'role': role,
-        },
-      );
+      AuthResponse response;
+      try {
+        response = await _client!.auth.signUp(
+          phone: phone,
+          password: password,
+          data: {
+            'full_name': fullName,
+            'phone': phone,
+            if (email != null && email.isNotEmpty) 'contact_email': email,
+            'role': role,
+          },
+        );
+      } catch (e) {
+        if (!_isPhoneProviderDisabled(e)) rethrow;
+        // Fallback to deterministic phone->email auth when Supabase Phone SMS provider is disabled
+        final authEmail = _phoneToAuthEmail(phone);
+        response = await _client!.auth.signUp(
+          email: authEmail,
+          password: password,
+          data: {
+            'full_name': fullName,
+            'phone': phone,
+            if (email != null && email.isNotEmpty) 'contact_email': email,
+            'role': role,
+          },
+        );
+      }
 
       final user = response.user;
       if (user == null) {
         throw Exception('فشل إنشاء الحساب، يرجى المحاولة مرة أخرى.');
       }
 
-      // Ensure profile row exists
-      final profileData = await _client
-          .from('profiles')
-          .upsert({
-            'id': user.id,
-            'full_name': fullName,
-            'phone': phone,
-            'role': role,
-          })
-          .select()
-          .single();
+      // If Email Auto-Confirm is disabled in Supabase Dashboard, session will be null
+      if (response.session == null) {
+        throw const AuthException(
+          'تم إنشاء الحساب في Supabase بنجاح، لكن يلزم إيقاف "Confirm email" من لوحة تحكم Supabase (Authentication > Providers > Email) لتسجيل الدخول مباشرة.',
+          code: 'email_confirmation_required',
+        );
+      }
 
-      return UserModel.fromMap(profileData);
+      // Ensure profile row exists and contains phone/role
+      try {
+        final profileData = await _client
+            .from('profiles')
+            .upsert({
+              'id': user.id,
+              'full_name': fullName,
+              'phone': phone,
+              if (email != null && email.isNotEmpty) 'email': email,
+              'role': role,
+            })
+            .select()
+            .single();
+
+        return UserModel.fromMap(profileData);
+      } catch (e) {
+        debugPrint('Warning upserting profile after signUp: $e');
+      }
+
+      return UserModel(
+        id: user.id,
+        fullName: fullName,
+        phone: phone,
+        email: (email != null && email.isNotEmpty) ? email : user.email,
+        role: role,
+      );
     } catch (e) {
       debugPrint('Error in AuthRepo.signUp: $e');
       rethrow;
@@ -83,10 +145,19 @@ class AuthRepo {
     }
 
     try {
-      final response = await _client!.auth.signInWithPassword(
-        phone: phone,
-        password: password,
-      );
+      AuthResponse response;
+      try {
+        response = await _client!.auth.signInWithPassword(
+          phone: phone,
+          password: password,
+        );
+      } catch (e) {
+        if (!_isPhoneProviderDisabled(e)) rethrow;
+        response = await _client!.auth.signInWithPassword(
+          email: _phoneToAuthEmail(phone),
+          password: password,
+        );
+      }
 
       final user = response.user;
       if (user == null) {

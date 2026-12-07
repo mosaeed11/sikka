@@ -75,12 +75,16 @@ class LoginUiCubit extends Cubit<LoginUiState> {
         phone: phone,
         password: password,
       );
-    } catch (_) {}
-
-    emit(state.copyWith(
-      isLoading: false,
-      isSuccess: true,
-    ));
+      emit(state.copyWith(
+        isLoading: false,
+        isSuccess: true,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        isLoading: false,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      ));
+    }
   }
 
   void resetSuccess() {

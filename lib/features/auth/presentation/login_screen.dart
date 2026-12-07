@@ -43,11 +43,23 @@ class _LoginScreenState extends State<LoginScreen> {
       create: (_) => LoginUiCubit(),
       child: BlocConsumer<LoginUiCubit, LoginUiState>(
         listener: (context, state) {
+          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.errorMessage!,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: AppColors.error,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          }
           if (state.isSuccess) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'تم تسجيل الدخول بنجاح! (معاينة محلية)',
+                  'تم تسجيل الدخول بنجاح!',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: AppColors.success,

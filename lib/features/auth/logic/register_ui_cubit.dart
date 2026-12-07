@@ -186,14 +186,19 @@ class RegisterUiCubit extends Cubit<RegisterUiState> {
         fullName: state.fullName.trim(),
         phone: state.phone.trim(),
         password: state.password,
+        email: state.email.trim(),
         role: state.role.name,
       );
-    } catch (_) {}
-
-    emit(state.copyWith(
-      isLoading: false,
-      isSuccess: true,
-    ));
+      emit(state.copyWith(
+        isLoading: false,
+        isSuccess: true,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+        isLoading: false,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      ));
+    }
   }
 
   void resetSuccess() {

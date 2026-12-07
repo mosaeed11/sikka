@@ -9,7 +9,7 @@ import '../../../core/widgets/custom_button.dart';
 import '../logic/otp_cubit.dart';
 import '../logic/otp_state.dart';
 
-class OtpScreen extends StatefulWidget {
+class OtpScreen extends StatelessWidget {
   final String phoneNumber;
 
   const OtpScreen({
@@ -18,10 +18,22 @@ class OtpScreen extends StatefulWidget {
   });
 
   @override
-  State<OtpScreen> createState() => _OtpScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => OtpCubit(phoneNumber: phoneNumber),
+      child: const _OtpScreenBody(),
+    );
+  }
 }
 
-class _OtpScreenState extends State<OtpScreen> {
+class _OtpScreenBody extends StatefulWidget {
+  const _OtpScreenBody();
+
+  @override
+  State<_OtpScreenBody> createState() => _OtpScreenBodyState();
+}
+
+class _OtpScreenBodyState extends State<_OtpScreenBody> {
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
 
@@ -116,10 +128,8 @@ class _OtpScreenState extends State<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => OtpCubit(phoneNumber: widget.phoneNumber),
-      child: BlocConsumer<OtpCubit, OtpState>(
-        listener: (context, state) {
+    return BlocConsumer<OtpCubit, OtpState>(
+      listener: (context, state) {
           // Sync controllers if state changed externally
           for (int i = 0; i < 6; i++) {
             if (i < state.digits.length &&
@@ -260,7 +270,7 @@ class _OtpScreenState extends State<OtpScreen> {
                           ),
                           children: [
                             TextSpan(
-                              text: widget.phoneNumber,
+                              text: state.phoneNumber,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.textPrimary,
@@ -532,8 +542,7 @@ class _OtpScreenState extends State<OtpScreen> {
               ),
             ),
           );
-        },
-      ),
+      },
     );
   }
 }

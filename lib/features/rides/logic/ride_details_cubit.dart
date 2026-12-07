@@ -67,15 +67,16 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
     String? passengerId,
     int? seatsCount,
   }) async {
-    emit(state.copyWith(isBookingSubmitted: true));
+    emit(state.copyWith(isLoading: true));
+    String requestId = '';
     try {
       final user = AuthCubit.currentUserSession ?? AppPreferences.savedUser;
       final effectiveRideId = rideId ?? state.rideId;
       final effectivePassengerId =
-          passengerId ?? user?.id ?? SupabaseConfig.currentUserId ?? '';
+          passengerId ?? SupabaseConfig.currentUserId ?? user?.id ?? '';
       final effectiveSeats = seatsCount ?? state.seatsCount;
 
-      await _requestsRepo.sendRequest(
+      final req = await _requestsRepo.sendRequest(
         rideId: effectiveRideId,
         passengerId: effectivePassengerId,
         passengerName: user?.fullName ?? 'راكب سِكّة',
@@ -83,8 +84,16 @@ class RideDetailsCubit extends Cubit<RideDetailsState> {
         totalFare: (state.fare * effectiveSeats).toDouble(),
         paymentMethod: state.paymentMethod == PaymentMethod.cash ? 'cash' : 'wallet',
       );
+      requestId = req.id;
     } catch (_) {
       // Offline preview state updated
+    }
+    if (!isClosed) {
+      emit(state.copyWith(
+        isLoading: false,
+        isBookingSubmitted: true,
+        lastRequestId: requestId.isNotEmpty ? requestId : state.lastRequestId,
+      ));
     }
   }
 

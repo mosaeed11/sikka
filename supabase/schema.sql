@@ -21,23 +21,31 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     rating NUMERIC(3, 2) DEFAULT 5.0,
     total_rides INT DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'inactive')),
+    is_captain_verified BOOLEAN NOT NULL DEFAULT false,
+    captain_status TEXT NOT NULL DEFAULT 'pending',
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_captain_verified BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS captain_status TEXT NOT NULL DEFAULT 'pending';
+
 -- RLS for profiles
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Public profiles are readable by authenticated users" ON public.profiles;
 CREATE POLICY "Public profiles are readable by authenticated users"
     ON public.profiles FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
 CREATE POLICY "Users can update their own profile"
     ON public.profiles FOR UPDATE
     TO authenticated
     USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can insert their own profile" ON public.profiles;
 CREATE POLICY "Users can insert their own profile"
     ON public.profiles FOR INSERT
     TO authenticated
@@ -47,15 +55,21 @@ CREATE POLICY "Users can insert their own profile"
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO public.profiles (id, full_name, phone, email, role)
+    INSERT INTO public.profiles (id, full_name, phone, email, role, is_captain_verified, captain_status)
     VALUES (
         NEW.id,
         COALESCE(NEW.raw_user_meta_data->>'full_name', 'مستخدم سِكّة'),
-        NEW.phone,
-        NEW.email,
-        COALESCE(NEW.raw_user_meta_data->>'role', 'passenger')
+        NULLIF(COALESCE(NULLIF(NEW.phone, ''), NEW.raw_user_meta_data->>'phone'), ''),
+        NULLIF(COALESCE(NEW.raw_user_meta_data->>'contact_email', NEW.email), ''),
+        COALESCE(NEW.raw_user_meta_data->>'role', 'passenger'),
+        false,
+        'pending'
     )
-    ON CONFLICT (id) DO NOTHING;
+    ON CONFLICT (id) DO UPDATE SET
+        full_name = EXCLUDED.full_name,
+        phone = COALESCE(EXCLUDED.phone, public.profiles.phone),
+        email = COALESCE(EXCLUDED.email, public.profiles.email),
+        role = EXCLUDED.role;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -88,18 +102,23 @@ CREATE TABLE IF NOT EXISTS public.captain_vehicles (
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_captain_vehicles_captain_id ON public.captain_vehicles(captain_id);
+
 ALTER TABLE public.captain_vehicles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Captains can view their own vehicle details" ON public.captain_vehicles;
 CREATE POLICY "Captains can view their own vehicle details"
     ON public.captain_vehicles FOR SELECT
     TO authenticated
-    USING (auth.uid() = captain_id);
+    USING (true);
 
+DROP POLICY IF EXISTS "Captains can insert their own vehicle details" ON public.captain_vehicles;
 CREATE POLICY "Captains can insert their own vehicle details"
     ON public.captain_vehicles FOR INSERT
     TO authenticated
     WITH CHECK (auth.uid() = captain_id);
 
+DROP POLICY IF EXISTS "Captains can update their own vehicle details" ON public.captain_vehicles;
 CREATE POLICY "Captains can update their own vehicle details"
     ON public.captain_vehicles FOR UPDATE
     TO authenticated
@@ -132,16 +151,19 @@ CREATE TABLE IF NOT EXISTS public.rides (
 
 ALTER TABLE public.rides ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Anyone can view scheduled and ongoing rides" ON public.rides;
 CREATE POLICY "Anyone can view scheduled and ongoing rides"
     ON public.rides FOR SELECT
     TO authenticated
     USING (status IN ('scheduled', 'ongoing') OR auth.uid() = captain_id);
 
+DROP POLICY IF EXISTS "Captains can insert rides" ON public.rides;
 CREATE POLICY "Captains can insert rides"
     ON public.rides FOR INSERT
     TO authenticated
     WITH CHECK (auth.uid() = captain_id);
 
+DROP POLICY IF EXISTS "Captains can update their own rides" ON public.rides;
 CREATE POLICY "Captains can update their own rides"
     ON public.rides FOR UPDATE
     TO authenticated
@@ -165,11 +187,13 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
 
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Passengers can view their own requests" ON public.ride_requests;
 CREATE POLICY "Passengers can view their own requests"
     ON public.ride_requests FOR SELECT
     TO authenticated
     USING (auth.uid() = passenger_id);
 
+DROP POLICY IF EXISTS "Captains can view requests for their rides" ON public.ride_requests;
 CREATE POLICY "Captains can view requests for their rides"
     ON public.ride_requests FOR SELECT
     TO authenticated
@@ -177,11 +201,13 @@ CREATE POLICY "Captains can view requests for their rides"
         SELECT 1 FROM public.rides WHERE id = ride_requests.ride_id AND captain_id = auth.uid()
     ));
 
+DROP POLICY IF EXISTS "Passengers can create ride requests" ON public.ride_requests;
 CREATE POLICY "Passengers can create ride requests"
     ON public.ride_requests FOR INSERT
     TO authenticated
     WITH CHECK (auth.uid() = passenger_id);
 
+DROP POLICY IF EXISTS "Captains and Passengers can update their requests" ON public.ride_requests;
 CREATE POLICY "Captains and Passengers can update their requests"
     ON public.ride_requests FOR UPDATE
     TO authenticated
@@ -191,6 +217,19 @@ CREATE POLICY "Captains and Passengers can update their requests"
             SELECT 1 FROM public.rides WHERE id = ride_requests.ride_id AND captain_id = auth.uid()
         )
     );
+
+CREATE OR REPLACE FUNCTION public.decrement_available_seats(
+    p_ride_id UUID,
+    p_count INT
+)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.rides
+    SET available_seats = GREATEST(0, available_seats - p_count),
+        updated_at = TIMEZONE('utc'::text, NOW())
+    WHERE id = p_ride_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ==============================================================================
 -- 6. CAPTAIN BALANCES & COMMISSIONS (محفظة الكابتن وعمولة سِكّة الـ 10%)
@@ -206,10 +245,39 @@ CREATE TABLE IF NOT EXISTS public.captain_balances (
 
 ALTER TABLE public.captain_balances ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Captains can view their own balance" ON public.captain_balances;
 CREATE POLICY "Captains can view their own balance"
     ON public.captain_balances FOR SELECT
     TO authenticated
     USING (auth.uid() = captain_id);
+
+DROP POLICY IF EXISTS "Captains can insert their own balance" ON public.captain_balances;
+CREATE POLICY "Captains can insert their own balance"
+    ON public.captain_balances FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = captain_id);
+
+DROP POLICY IF EXISTS "Captains can update their own balance" ON public.captain_balances;
+CREATE POLICY "Captains can update their own balance"
+    ON public.captain_balances FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = captain_id);
+
+CREATE OR REPLACE FUNCTION public.record_captain_ride_commission(
+    p_captain_id UUID,
+    p_fee NUMERIC,
+    p_earned NUMERIC
+)
+RETURNS VOID AS $$
+BEGIN
+    INSERT INTO public.captain_balances (captain_id, outstanding_due, total_earned)
+    VALUES (p_captain_id, p_fee, p_earned)
+    ON CONFLICT (captain_id) DO UPDATE SET
+        outstanding_due = public.captain_balances.outstanding_due + EXCLUDED.outstanding_due,
+        total_earned = public.captain_balances.total_earned + EXCLUDED.total_earned,
+        updated_at = TIMEZONE('utc'::text, NOW());
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ==============================================================================
 -- 7. TRANSACTIONS & SETTLEMENTS (المعاملات المالية وسداد إنستاباي)
@@ -229,16 +297,34 @@ CREATE TABLE IF NOT EXISTS public.transactions (
 
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view their own transactions" ON public.transactions;
 CREATE POLICY "Users can view their own transactions"
     ON public.transactions FOR SELECT
     TO authenticated
     USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own transactions" ON public.transactions;
+CREATE POLICY "Users can insert their own transactions"
+    ON public.transactions FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
 -- ==============================================================================
 -- 8. REALTIME REPLICATION (تفعيل التزامن الفوري للرحلات والطلبات)
 -- ==============================================================================
-ALTER PUBLICATION supabase_realtime ADD TABLE public.rides;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_requests;
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.rides;
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_requests;
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- ==============================================================================
 -- 9. INDEXES FOR HIGH PERFORMANCE (فهارس السرعة والبحث)
@@ -268,16 +354,25 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view their own notifications" ON public.notifications;
 CREATE POLICY "Users can view their own notifications"
     ON public.notifications FOR SELECT
     TO authenticated
     USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own notifications" ON public.notifications;
+CREATE POLICY "Users can insert their own notifications"
+    ON public.notifications FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update their own notifications" ON public.notifications;
 CREATE POLICY "Users can update their own notifications"
     ON public.notifications FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own notifications" ON public.notifications;
 CREATE POLICY "Users can delete their own notifications"
     ON public.notifications FOR DELETE
     TO authenticated
@@ -298,11 +393,13 @@ CREATE TABLE IF NOT EXISTS public.ratings (
 
 ALTER TABLE public.ratings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read ratings" ON public.ratings;
 CREATE POLICY "Users can read ratings"
     ON public.ratings FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Users can submit their own ratings" ON public.ratings;
 CREATE POLICY "Users can submit their own ratings"
     ON public.ratings FOR INSERT
     TO authenticated
